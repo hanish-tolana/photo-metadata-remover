@@ -1,5 +1,5 @@
 // Offline support: keeps a copy of the app so it opens without internet.
-const CACHE = 'pixelhush-v5';
+const CACHE = 'pixelhush-v6';
 const SHELL = [
   './',
   './index.html',
@@ -15,6 +15,8 @@ const SHELL = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
   './media/explainer-poster.jpg',
 ];
