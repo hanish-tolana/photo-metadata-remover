@@ -78,5 +78,9 @@
       "artifactName": "PixelHush-Mac.${ext}",
       "hardenedRuntime": false
     }
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "minimatch@>=9.0.0": "^11.0.8"
   }
 }
