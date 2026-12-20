@@ -1,0 +1,54 @@
+{
+  "name": "pixelhush",
+  "productName": "Pixel Hush",
+  "version": "1.0.0",
+  "description": "See and remove the hidden data in your photos (GPS location, device, serial numbers, dates) before you share them. Nothing is uploaded.",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "author": "hanish-tolana",
+  "license": "MIT",
+  "homepage": "https://hanish-tolana.github.io/pixelhush/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hanish-tolana/pixelhush.git"
+  },
+  "keywords": ["exif", "metadata", "privacy", "gps", "photos", "remove-exif", "offline"],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "desktop": {
+    "width": 1100,
+    "height": 820,
+    "background": "#0f1218",
+    "permissions": ["clipboard-sanitized-write"]
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.hanish-tolana.pixelhush",
+    "productName": "Pixel Hush",
+    "files": ["app/**/*", "desktop/**/*", "package.json"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "PixelHush-Windows-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "category": "public.app-category.photography",
+      "artifactName": "PixelHush-Mac.${ext}",
+      "hardenedRuntime": false
+    }
+  }
+}

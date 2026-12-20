@@ -1,0 +1,52 @@
+// Offline support: keeps a copy of the app so it opens without internet.
+const CACHE = 'pixelhush-v2';
+const SHELL = [
+  './',
+  './index.html',
+  './glass.css',
+  './styles.css',
+  './fx.js',
+  './app.js',
+  './scrub.js',
+  './tags.js',
+  './zip.js',
+  './fonts/InterVariable-latin.woff2',
+  './fonts/InterVariable-latin-ext.woff2',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/favicon-32.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Network first (so updates arrive), falling back to the cached copy when offline.
+// The explainer video (media/) and range requests always go straight to the network.
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET' || req.headers.has('range')) return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || url.pathname.includes('/media/')) return;
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html'))),
+  );
+});

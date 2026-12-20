@@ -1,0 +1,605 @@
+/* Explainer scene (1920x1080). Uses the app's own glass.css + styles.css, then these scene styles. */
+
+html,
+body {
+  width: 1920px;
+  height: 1080px;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  font-size: 24px;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------------------------------------------------------------- photo card */
+
+.card-photo {
+  position: absolute;
+  left: 150px;
+  top: 96px;
+  width: 1020px;
+  height: 652px;
+  padding: 14px;
+  border-radius: 40px;
+  box-sizing: border-box;
+}
+
+.scene .stage {
+  position: relative;
+  width: 992px;
+  height: 624px;
+  aspect-ratio: auto;
+  max-height: none;
+  border-radius: 28px;
+  overflow: hidden;
+  cursor: default;
+}
+
+.photo-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.file-label {
+  position: absolute;
+  left: 24px;
+  top: 22px;
+  padding: 0 18px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  font-weight: 650;
+  color: #fff;
+}
+
+.file-label b {
+  font-weight: 750;
+}
+
+.file-label span {
+  opacity: 0.75;
+}
+
+/* Tags, sized up for video. */
+.scene .tag {
+  visibility: visible;
+  height: 54px;
+  gap: 12px;
+  padding: 0 22px 0 9px;
+  font-size: 24px;
+  font-weight: 650;
+  max-width: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.scene .tag::after {
+  box-shadow: 0 0 var(--gb, 26px) var(--gs, -4px) var(--tag-glow, transparent);
+}
+
+.scene .tag-ico {
+  width: 38px;
+  height: 38px;
+}
+
+.scene .tag-ico svg {
+  width: 20px;
+  height: 20px;
+}
+
+.scene .tag-text {
+  overflow: visible;
+}
+
+.scene .tag-stamp {
+  font-size: 15px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  margin-left: 2px;
+}
+
+.scene .scan {
+  opacity: 0;
+  transform: none;
+}
+
+.scene .loupe {
+  width: 132px;
+  height: 132px;
+  opacity: 0;
+}
+
+.scene .ripple {
+  width: 46%;
+}
+
+.scene .seal {
+  visibility: visible;
+  opacity: 0;
+  right: 20px;
+  bottom: 20px;
+  gap: 12px;
+  padding: 7px 22px 7px 7px;
+  font-size: 26px;
+}
+
+.scene .seal-badge {
+  width: 44px;
+  height: 44px;
+}
+
+.scene .seal-badge svg {
+  width: 24px;
+  height: 24px;
+}
+
+.press {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(circle, rgb(255 255 255 / 45%), rgb(255 255 255 / 12%) 62%, transparent 70%);
+  box-shadow:
+    0 0 0 2px rgb(255 255 255 / 85%),
+    0 0 40px rgb(255 255 255 / 50%);
+}
+
+.compare-bar {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  left: 0;
+  width: 34px;
+  border-radius: 999px;
+  opacity: 0;
+}
+
+.compare-label {
+  position: absolute;
+  top: 22px;
+  height: 46px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  font-size: 21px;
+  font-weight: 700;
+  color: #fff;
+  opacity: 0;
+}
+
+/* ---------------------------------------------------------------- right column */
+
+.side {
+  position: absolute;
+  left: 1210px;
+  width: 560px;
+  box-sizing: border-box;
+  padding: 26px 30px;
+  border-radius: 36px;
+}
+
+.side .eyebrow {
+  margin: 0 0 14px;
+  font-size: 17px;
+}
+
+.card-map {
+  top: 96px;
+  height: 300px;
+}
+
+.map {
+  position: relative;
+  height: 166px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #121633;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+}
+
+.map > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.map-pin {
+  position: absolute;
+  left: 250px;
+  top: 36px;
+  width: 44px;
+  height: 56px;
+}
+
+.map-pin .halo {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 90px;
+  height: 90px;
+  margin: -45px 0 0 -45px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 69 58 / 65%), rgb(255 69 58 / 0%) 70%);
+}
+
+.map-pin svg {
+  position: relative;
+  width: 44px;
+  height: 56px;
+  filter: drop-shadow(0 4px 14px rgb(255 69 58 / 80%));
+}
+
+.map-city {
+  position: absolute;
+  left: 214px;
+  top: 98px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: #fff;
+}
+
+.map-removed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 26px;
+  font-weight: 750;
+  color: #fff;
+  background: rgb(10 12 24 / 62%);
+  opacity: 0;
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #30d158;
+  box-shadow: 0 0 22px rgb(48 209 88 / 65%);
+}
+
+.check svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map-coords {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.map-coords .mono {
+  font-size: 22px;
+}
+
+.card-stats {
+  top: 412px;
+  height: 336px;
+}
+
+.below {
+  position: relative;
+  height: 116px;
+  margin-top: 18px;
+}
+
+.cats {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px;
+}
+
+.cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  font-size: 19px;
+  font-weight: 650;
+  background: rgb(255 255 255 / 7%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 9%);
+  opacity: 0;
+}
+
+.cat svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cat.high svg {
+  stroke: #ff453a;
+}
+
+.cat.medium svg {
+  stroke: #ff9f0a;
+}
+
+.cat.low svg {
+  stroke: #0a84ff;
+}
+
+.big {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.big b {
+  font-size: 104px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(120deg, #ff8a7a, #ff453a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.big.done b {
+  background: linear-gradient(120deg, #7dffa0, #30d158);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.big span {
+  font-size: 28px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+
+.rows {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 6%);
+  font-size: 23px;
+  opacity: 0;
+}
+
+.row b {
+  font-weight: 700;
+}
+
+.row .ok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #7dffa0;
+  font-weight: 750;
+}
+
+.row .ok .check {
+  width: 30px;
+  height: 30px;
+}
+
+.row .ok .check svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* ---------------------------------------------------------------- offline */
+
+.offline {
+  opacity: 0;
+}
+
+.device {
+  position: absolute;
+  left: 420px;
+  top: 130px;
+  width: 1080px;
+  height: 470px;
+  box-sizing: border-box;
+  padding: 30px 40px;
+  border-radius: 44px;
+}
+
+.device .eyebrow {
+  font-size: 18px;
+}
+
+.thumb {
+  position: absolute;
+  left: 60px;
+  top: 108px;
+  width: 440px;
+  height: 277px;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px -20px rgb(0 0 0 / 70%);
+}
+
+.thumb .seal {
+  opacity: 1 !important;
+  visibility: visible;
+  right: 14px;
+  bottom: 14px;
+  font-size: 22px;
+}
+
+.wire {
+  position: absolute;
+  left: 520px;
+  top: 236px;
+  width: 300px;
+  height: 20px;
+}
+
+.no-cloud {
+  position: absolute;
+  left: 820px;
+  top: 150px;
+  width: 200px;
+  height: 200px;
+}
+
+.no-cloud svg {
+  width: 200px;
+  height: 200px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chips {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 650px;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+}
+
+.chips .pill-chip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 70px;
+  padding: 0 30px 0 18px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  opacity: 0;
+}
+
+.pill-chip svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: #7dffa0;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------------------------------------------------------------- end card */
+
+.end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-bottom: 40px;
+}
+
+.end > * {
+  opacity: 0;
+}
+
+.end-icon {
+  width: 176px;
+  height: 176px;
+  border-radius: 40px;
+  box-shadow: 0 30px 80px -20px rgb(109 94 252 / 80%);
+}
+
+.end-title {
+  margin: 34px 0 0;
+  font-size: 132px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.end-promise {
+  margin: 22px 0 0;
+  font-size: 48px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-2);
+}
+
+.end-meta {
+  margin: 34px 0 0;
+  font-size: 32px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+
+.end-url {
+  margin-top: 34px;
+  height: 84px;
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  font-size: 38px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+/* ---------------------------------------------------------------- captions */
+
+.caption {
+  position: absolute;
+  left: 115px;
+  right: 115px;
+  bottom: 74px;
+  margin: 0;
+  text-align: center;
+  font-size: 62px;
+  line-height: 1.14;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #fff;
+  text-shadow: 0 2px 24px rgb(0 0 0 / 55%);
+  opacity: 0;
+}

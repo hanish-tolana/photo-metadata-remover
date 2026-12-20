@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Pixel Hush: remove hidden location and camera data from photos</title>
+    <meta
+      name="description"
+      content="See and remove the hidden data in your photos (GPS location, phone model, serial numbers, names, dates) before you share them. Free, open source, and nothing is uploaded."
+    />
+    <meta name="theme-color" content="#0b0a14" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef0f6" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="glass.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true"><div class="aurora-layer"><i></i><i></i><i></i></div></div>
+
+    <nav class="navbar liquid" aria-label="Main">
+      <a class="brand" href="#top"><img src="icons/icon-192.png" alt="" width="32" height="32" />Pixel Hush</a>
+      <div class="nav-actions">
+        <a class="btn plain sm nav-link" href="#learn">What it removes</a>
+        <a class="btn plain sm nav-link" href="#tour">Watch</a>
+        <button type="button" class="btn primary sm" id="nav-choose">Choose photos</button>
+      </div>
+    </nav>
+
+    <main id="top">
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot live" aria-hidden="true"></span>Private by design · Works offline</p>
+          <h1 class="display" id="hero-title">Your photos say <span class="shine-text">more than you think.</span></h1>
+          <p class="lead">
+            Every picture hides where it was taken, who took it and which phone. Pixel Hush shows you, then removes it,
+            without touching a single pixel.
+          </p>
+          <ul class="trust" aria-label="Privacy promises">
+            <li class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg>Nothing is uploaded</li>
+            <li class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M4 15l4-4 4 4 3-3 5 5" /></svg>Zero quality loss</li>
+            <li class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12" /></svg>Free &amp; open source</li>
+          </ul>
+        </div>
+
+        <div class="hero-tool">
+          <section id="lens" class="lens glass" aria-labelledby="lens-title" aria-describedby="lens-hint">
+            <input type="file" id="file" multiple accept="image/*,.heic,.heif,.avif" class="visually-hidden" tabindex="-1" />
+            <div class="lens-orb" aria-hidden="true">
+              <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+              <svg class="lens-icon" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4" /><path d="M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15" /></svg>
+            </div>
+            <h2 id="lens-title" class="lens-title"><span class="idle-text">Drop photos here</span><span class="drag-text">Release to scan</span></h2>
+            <p class="lens-sub muted">or</p>
+            <button type="button" id="choose" class="btn primary lg">Choose photos</button>
+            <p id="lens-hint" class="lens-hint subtle small">JPEG, PNG, WebP and GIF are cleaned with zero quality loss. Paste works too.</p>
+          </section>
+
+          <details class="options glass" id="options">
+            <summary>
+              <span class="options-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>Options</span>
+              <span class="subtle small options-summary" id="options-summary"></span>
+            </summary>
+            <div class="options-body">
+              <label class="switch">
+                <input type="checkbox" role="switch" id="opt-icc" checked />
+                <span class="switch-ui"></span>
+                <span><span class="opt-name">Keep color profile</span><span class="opt-desc">Keeps colors accurate. Holds no personal data.</span></span>
+              </label>
+              <label class="switch">
+                <input type="checkbox" role="switch" id="opt-orientation" checked />
+                <span class="switch-ui"></span>
+                <span><span class="opt-name">Keep photo rotation</span><span class="opt-desc">So sideways shots stay upright.</span></span>
+              </label>
+              <label class="switch">
+                <input type="checkbox" role="switch" id="opt-suffix" checked />
+                <span class="switch-ui"></span>
+                <span><span class="opt-name">Add “-clean” to file names</span><span class="opt-desc">Keeps originals and copies apart.</span></span>
+              </label>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section id="results-section" class="results-section wrap" hidden aria-labelledby="results-title">
+        <div class="results-head">
+          <div>
+            <h2 class="title" id="results-title">
+              <span class="stat"><b id="stat-photos" data-value="0">0</b> <span id="stat-photos-word">photos</span></span>
+              <span class="stat-sep" aria-hidden="true">·</span>
+              <span class="stat"><b id="stat-removed" data-value="0">0</b> items removed</span>
+            </h2>
+            <p id="summary" class="muted summary" aria-live="polite"></p>
+          </div>
+          <ul class="breakdown" id="breakdown" aria-label="Removed by kind"></ul>
+        </div>
+        <ul id="results" class="results"></ul>
+      </section>
+
+      <section id="learn" class="section wrap" aria-labelledby="learn-title">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">What hides inside a photo</p>
+          <h2 class="title" id="learn-title">Invisible when you look. Readable by anyone who downloads it.</h2>
+          <p class="lead">Phones and cameras quietly save extra information inside every file. Here is what Pixel Hush finds and removes.</p>
+        </div>
+        <div class="grid-auto">
+          <article class="glass feature" data-tilt="4" data-reveal="0">
+            <div class="feature-icon sev-high"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg></div>
+            <h3>Where you were</h3>
+            <p>GPS coordinates accurate to a few meters. A photo taken at home can give away your address.</p>
+          </article>
+          <article class="glass feature" data-tilt="4" data-reveal="1">
+            <div class="feature-icon sev-high"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /></svg></div>
+            <h3>Who you are</h3>
+            <p>Owner and author names, people tagged by photo apps, and serial numbers that link all your photos together.</p>
+          </article>
+          <article class="glass feature" data-tilt="4" data-reveal="2">
+            <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3" /><path d="M8.5 7l1.2-2.2h4.6L15.5 7" /><circle cx="12" cy="13.5" r="3.5" /></svg></div>
+            <h3>Your device</h3>
+            <p>Phone or camera model, lens, firmware and private manufacturer notes.</p>
+          </article>
+          <article class="glass feature" data-tilt="4" data-reveal="3">
+            <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M18.5 16l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></svg></div>
+            <h3>When, and what else</h3>
+            <p>Exact time and time zone, editing history, preview thumbnails, AI prompts, even motion-photo video clips.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="tour" class="section wrap" aria-labelledby="tour-title">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">See it in 35 seconds</p>
+          <h2 class="title" id="tour-title">Find it. Hush it. Share safely.</h2>
+        </div>
+        <div class="glass video-card" data-reveal>
+          <video controls playsinline preload="none" poster="media/explainer-poster.jpg" aria-label="Pixel Hush explainer video with captions">
+            <source src="media/explainer.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </section>
+
+      <section id="faq" class="section wrap" aria-labelledby="faq-title">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Questions</p>
+          <h2 class="title" id="faq-title">Good to know</h2>
+        </div>
+        <div class="faq">
+          <details class="glass" data-reveal>
+            <summary>Are my photos uploaded anywhere?</summary>
+            <p>
+              No. Everything happens inside your browser or the desktop app, on your own device. Pixel Hush has no server,
+              no account and no tracking. Once the page has loaded you can turn off your internet and it keeps working.
+            </p>
+          </details>
+          <details class="glass" data-reveal>
+            <summary>Does it reduce photo quality?</summary>
+            <p>
+              Not for JPEG, PNG, WebP and GIF. Pixel Hush cuts out the hidden data blocks and copies the picture itself byte
+              for byte, so the image is identical. Other formats such as HEIC or AVIF are re-saved as a high-quality JPEG,
+              and the app tells you when that happens.
+            </p>
+          </details>
+          <details class="glass" data-reveal>
+            <summary>What about iPhone HEIC photos?</summary>
+            <p>
+              Most browsers cannot open HEIC files. When you pick photos from an iPhone through a browser, iOS usually
+              converts them to JPEG for you, and Pixel Hush cleans those. Safari can open HEIC directly, and Pixel Hush
+              converts them to JPEG. You can also choose Settings → Camera → Formats → Most Compatible on the iPhone.
+            </p>
+          </details>
+          <details class="glass" data-reveal>
+            <summary>Does it hide faces, license plates or street signs?</summary>
+            <p>
+              No. Pixel Hush removes the hidden data inside the file. Anything visible in the picture stays as it is, so
+              check what the photo itself shows before you post it.
+            </p>
+          </details>
+          <details class="glass" data-reveal>
+            <summary>Why keep the color profile and rotation?</summary>
+            <p>
+              The color profile makes colors look right on other screens, and the rotation flag keeps sideways shots
+              upright. Neither contains personal information. You can turn both off under Options.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer wrap glass">
+      <div class="footer-brand">
+        <img src="icons/icon-192.png" alt="" width="28" height="28" />
+        <span>Pixel Hush is free and open source (MIT). <a href="https://github.com/hanish-tolana/pixelhush">Source code on GitHub</a></span>
+      </div>
+      <div class="get-app web-only">
+        <span class="subtle">Get the desktop app</span>
+        <a class="btn glassy sm" href="https://github.com/hanish-tolana/pixelhush/releases/latest/download/PixelHush-Windows-Setup.exe">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zM12 4.3L21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z" /></svg>Windows
+        </a>
+        <a class="btn glassy sm" href="https://github.com/hanish-tolana/pixelhush/releases/latest/download/PixelHush-Mac.dmg">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>Mac
+        </a>
+      </div>
+    </footer>
+
+    <div class="action-bar liquid tinted pill" id="action-bar" role="toolbar" aria-label="All photos" hidden>
+      <span class="action-count" id="action-count">0 photos</span>
+      <button type="button" class="btn liquid sm" id="share-all" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4" /><path d="M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1" /></svg>Share
+      </button>
+      <button type="button" class="btn primary sm" id="download-all">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4 4-4" /><path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17" /></svg><span id="download-all-label">Download all</span>
+      </button>
+      <button type="button" class="btn plain sm" id="clear">Clear</button>
+    </div>
+
+    <template id="photo-template">
+      <li class="photo glass">
+        <div class="stage" tabindex="0" role="button">
+          <img class="stage-img" alt="" decoding="async" draggable="false" />
+          <div class="stage-grid" aria-hidden="true"></div>
+          <div class="scan" aria-hidden="true"></div>
+          <div class="loupe liquid" aria-hidden="true"></div>
+          <div class="tags" aria-hidden="true"></div>
+          <div class="ripple" aria-hidden="true"></div>
+          <div class="seal liquid tinted pill" aria-hidden="true">
+            <span class="seal-badge"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+            <span class="seal-text">Clean</span>
+          </div>
+          <div class="stage-error" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" /></svg>
+            <span class="stage-error-text"></span>
+          </div>
+          <span class="hold-hint liquid tinted pill" aria-hidden="true"><span class="hint-long">Hold to see what was removed</span><span class="hint-short">Hold to reveal</span></span>
+        </div>
+        <div class="photo-info">
+          <div class="photo-head">
+            <h3 class="photo-name"></h3>
+            <span class="status chip"></span>
+          </div>
+          <p class="photo-meta muted small"></p>
+          <details class="findings-wrap">
+            <summary><span class="findings-title">Hidden data found</span><span class="findings-count chip"></span></summary>
+            <ul class="findings"></ul>
+          </details>
+          <details class="tech">
+            <summary>Technical details</summary>
+            <ul class="blocks"></ul>
+          </details>
+          <div class="photo-actions">
+            <button type="button" class="btn primary sm dl">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4 4-4" /><path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17" /></svg>Download
+            </button>
+            <button type="button" class="btn sm share" hidden>Share</button>
+            <button type="button" class="btn plain sm remove">Remove</button>
+          </div>
+        </div>
+      </li>
+    </template>
+  </body>
+</html>
