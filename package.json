@@ -1,7 +1,7 @@
 {
   "name": "pixelhush",
   "productName": "Pixel Hush",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "See and remove the hidden data in your photos (GPS location, device, serial numbers, dates) before you share them. Nothing is uploaded.",
   "type": "module",
   "main": "desktop/main.cjs",
@@ -78,7 +78,8 @@
       ],
       "category": "public.app-category.photography",
       "artifactName": "PixelHush-Mac.${ext}",
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "identity": "-"
     }
   },
   "overrides": {
