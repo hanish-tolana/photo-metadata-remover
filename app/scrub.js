@@ -5,6 +5,8 @@
 // JPEG, PNG, WebP and GIF are cleaned losslessly: metadata blocks are cut out and the
 // picture data is copied byte for byte, so image quality never changes.
 
+import { crc32 } from './zip.js';
+
 const utf8 = new TextDecoder('utf-8');
 
 // ---------------------------------------------------------------- helpers
@@ -76,7 +78,8 @@ export const LOSSLESS_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif']);
 
 // ---------------------------------------------------------------- EXIF (TIFF structure)
 
-const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8 };
+// Type 13 (IFD) is a 32-bit offset; some writers use it for the EXIF and GPS sub-IFD pointers.
+const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4 };
 
 /**
  * Parses a TIFF/EXIF block. Returns maps of tag -> value for IFD0, the EXIF sub-IFD,
@@ -112,9 +115,10 @@ export function parseTiff(bytes) {
         return count === 1 ? a[0] : a;
       }
       case 4:
-      case 9: {
+      case 9:
+      case 13: {
         const a = [];
-        for (let i = 0; i < count; i++) a.push(type === 4 ? u32(off + i * 4) : view.getInt32(off + i * 4, le));
+        for (let i = 0; i < count; i++) a.push(type === 9 ? view.getInt32(off + i * 4, le) : u32(off + i * 4));
         return count === 1 ? a[0] : a;
       }
       case 5:
@@ -395,6 +399,7 @@ function walkJpeg(bytes) {
   const segments = [];
   let i = 2;
   let eoiEnd = -1;
+  let sawScan = false;
   while (i < n) {
     if (bytes[i] !== 0xff) throw new Error('This JPEG file is damaged (unexpected data between segments).');
     while (i < n && bytes[i] === 0xff) i++;
@@ -417,6 +422,7 @@ function walkJpeg(bytes) {
     segments.push({ marker, start, end, dataStart: i + 2 });
     i = end;
     if (marker === 0xda) {
+      sawScan = true;
       // Entropy-coded data: runs until a marker that is not a stuffed byte or a restart marker.
       let j = i;
       while (j < n) {
@@ -436,7 +442,21 @@ function walkJpeg(bytes) {
       i = j;
     }
   }
+  // Without a scan there is no picture, only headers (the file was cut short).
+  if (!sawScan) throw new Error('This JPEG file is cut off.');
   return { segments, trailerStart: eoiEnd >= 0 ? eoiEnd : n };
+}
+
+/** JFIF headers can carry an uncompressed preview thumbnail after their first 14 bytes. */
+function jfifExtraBytes(data) {
+  return Math.max(0, data.length - 14);
+}
+
+function jfifWithoutThumbnail(data) {
+  const out = new Uint8Array(18);
+  out.set([0xff, 0xe0, 0x00, 0x10]);
+  out.set(data.subarray(0, 12), 4); // "JFIF\0", version, density; thumbnail size stays 0x0
+  return out;
 }
 
 function classifyJpegSegment(bytes, seg) {
@@ -510,6 +530,12 @@ function analyzeJpeg(bytes) {
         findings.push({ category: 'hidden', severity: 'low', label: 'Preview thumbnail', value: 'A small copy of the photo', source: 'JFIF' });
         blocks.push({ name: 'JFIF thumbnail', size });
         break;
+      case 'jfif':
+        if (jfifExtraBytes(data)) {
+          if (data[12] && data[13]) findings.push({ category: 'hidden', severity: 'low', label: 'Preview thumbnail', value: 'A small copy of the photo', source: 'JFIF' });
+          blocks.push({ name: 'JFIF thumbnail', size: jfifExtraBytes(data) });
+        }
+        break;
       case 'app':
         blocks.push({ name: `${JPEG_MARKER_NAMES[seg.marker] || 'APP' + (seg.marker - 0xe0)} app data`, size });
         break;
@@ -582,7 +608,8 @@ function stripJpeg(bytes, opts) {
         keep = false;
     }
     if (keep) {
-      parts.push(piece);
+      const jfifThumb = kind === 'jfif' && jfifExtraBytes(bytes.subarray(seg.dataStart, seg.end)) > 0;
+      parts.push(jfifThumb ? jfifWithoutThumbnail(bytes.subarray(seg.dataStart, seg.end)) : piece);
       if (firstSegment && kind === 'jfif') insertAt = parts.length;
     }
     firstSegment = false;
@@ -633,6 +660,7 @@ function analyzePng(bytes) {
   const findings = [];
   const blocks = [];
   let hasIcc = false;
+  let orientation = 1;
   for (const c of chunks) {
     const data = bytes.subarray(c.dataStart, c.dataEnd);
     const size = c.end - c.start;
@@ -660,7 +688,9 @@ function analyzePng(bytes) {
       else findings.push(pngTextFinding(keyword, value, compressed));
       blocks.push({ name: `${c.type} "${keyword}"`, size });
     } else if (c.type === 'eXIf') {
-      findings.push(...exifFindings(parseTiff(tiffFromExifPayload(data) || data)));
+      const tiff = parseTiff(tiffFromExifPayload(data) || data);
+      orientation = orientationOf(tiff);
+      findings.push(...exifFindings(tiff));
       blocks.push({ name: 'EXIF', size });
     } else if (c.type === 'tIME') {
       findings.push({ category: 'time', severity: 'low', label: 'Last modified time', value: pngTime(data), source: 'PNG' });
@@ -678,7 +708,7 @@ function analyzePng(bytes) {
     findings.push({ category: 'hidden', severity: 'medium', label: 'Hidden data after the image', value: `${formatBytes(trailer)} appended to the file`, source: 'File trailer' });
     blocks.push({ name: 'Data after end of image', size: trailer });
   }
-  return { findings, blocks, orientation: 1, hasIcc };
+  return { findings, blocks, orientation, hasIcc };
 }
 
 function pngTime(d) {
@@ -698,11 +728,27 @@ function parseImageMagickExif(text) {
   return tiff ? parseTiff(tiff) : null;
 }
 
+function pngChunk(type, data) {
+  const out = new Uint8Array(12 + data.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+
 function stripPng(bytes, opts) {
   const { chunks } = walkPng(bytes);
   const parts = [bytes.subarray(0, 8)];
   for (const c of chunks) {
     if (PNG_KEEP.has(c.type) || (c.type === 'iCCP' && opts.keepColorProfile)) parts.push(bytes.subarray(c.start, c.end));
+    else if (c.type === 'eXIf' && opts.keepOrientation) {
+      // Browsers rotate PNGs by their EXIF orientation too: keep just that tag, in the same place.
+      const data = bytes.subarray(c.dataStart, c.dataEnd);
+      const orientation = orientationOf(parseTiff(tiffFromExifPayload(data) || data));
+      if (orientation !== 1) parts.push(pngChunk('eXIf', orientationSegment(orientation).subarray(10)));
+    }
   }
   return concat(parts);
 }

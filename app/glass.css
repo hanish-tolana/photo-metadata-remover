@@ -49,8 +49,8 @@
   --bg: #06070b;
   --bg-2: #0c0e14;
   --text: rgb(255 255 255 / 94%);
-  --text-2: rgb(235 235 245 / 64%);
-  --text-3: rgb(235 235 245 / 38%);
+  --text-2: rgb(235 235 245 / 70%);
+  --text-3: rgb(235 235 245 / 55%); /* ≥ 4.5:1 on the background and on glass, for small text */
   --glass: rgb(255 255 255 / 6%);
   --glass-strong: rgb(255 255 255 / 11%);
   --glass-solid: rgb(28 30 38 / 88%);
@@ -64,6 +64,10 @@
   --warn: #ff9f0a;
   --danger: #ff453a;
   --info: #64d2ff;
+  /* Status colours as text (chips, labels). Same as above in dark mode; darker in light mode for 4.5:1. */
+  --ok-text: var(--ok);
+  --warn-text: var(--warn);
+  --danger-text: var(--danger);
   --grain-opacity: 0.07;
 }
 
@@ -82,8 +86,8 @@
     --bg: #eef0f6;
     --bg-2: #ffffff;
     --text: rgb(0 0 0 / 88%);
-    --text-2: rgb(60 60 67 / 70%);
-    --text-3: rgb(60 60 67 / 45%);
+    --text-2: rgb(60 60 67 / 82%);
+    --text-3: rgb(60 60 67 / 74%); /* ≥ 4.5:1 for small text */
     --glass: rgb(255 255 255 / 52%);
     --glass-strong: rgb(255 255 255 / 74%);
     --glass-solid: rgb(255 255 255 / 92%);
@@ -97,6 +101,9 @@
     --warn: #e07800;
     --danger: #e5352b;
     --info: #0a7aff;
+    --ok-text: #156f33;
+    --warn-text: #9c4c00;
+    --danger-text: #c42b22;
     --grain-opacity: 0.045;
   }
 }
@@ -920,17 +927,17 @@ select {
 }
 
 .chip.ok {
-  color: var(--ok);
+  color: var(--ok-text);
   background: color-mix(in oklab, var(--ok) 15%, transparent);
 }
 
 .chip.warn {
-  color: var(--warn);
+  color: var(--warn-text);
   background: color-mix(in oklab, var(--warn) 15%, transparent);
 }
 
 .chip.danger {
-  color: var(--danger);
+  color: var(--danger-text);
   background: color-mix(in oklab, var(--danger) 15%, transparent);
 }
 

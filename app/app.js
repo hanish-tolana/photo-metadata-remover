@@ -104,8 +104,14 @@ for (const [el, key] of [
     updateOptionsSummary();
     const live = items.filter((i) => i.original);
     for (const item of live) {
-      await processItem(item);
-      renderItem(item);
+      // One damaged file must not stop the others from getting the new setting.
+      try {
+        await processItem(item);
+      } catch (err) {
+        item.error = err?.message || String(err);
+      }
+      if (items.includes(item)) renderItem(item);
+      else item.needsRender = true; // removed meanwhile: drawn again if the removal is undone
     }
     updateSummary();
     if (live.length) capsule.show(`Updated ${live.length} ${live.length === 1 ? 'photo' : 'photos'}`, { tone: 'ok' });
@@ -221,7 +227,9 @@ async function addFiles(fileList) {
   if (added.length) requestAnimationFrame(() => els.section.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }));
 
   for (const [n, item] of added.entries()) {
-    if (added.length > 1) capsule.show(`Scanning ${n + 1} of ${added.length}`, { progress: n / added.length, sticky: true });
+    // Photos removed meanwhile are still processed (Undo can bring them back) but must not
+    // replace the Undo capsule with progress.
+    if (added.length > 1 && items.includes(item)) capsule.show(`Scanning ${n + 1} of ${added.length}`, { progress: n / added.length, sticky: true });
     try {
       item.original = new Uint8Array(await item.file.arrayBuffer());
       await processItem(item);
@@ -229,15 +237,19 @@ async function addFiles(fileList) {
       item.error = err?.message || String(err);
     }
     delete item.file;
-    if (!item.li.isConnected && !items.includes(item)) continue;
+    if (!items.includes(item)) {
+      item.needsRender = true; // drawn if the removal is undone
+      continue;
+    }
     renderItem(item);
     updateSummary();
   }
-  if (added.length > 1 || skipped) {
-    const ok = added.filter((i) => !i.error).length;
+  const stillThere = added.filter((i) => items.includes(i));
+  if ((added.length > 1 || skipped) && stillThere.length) {
+    const ok = stillThere.filter((i) => !i.error).length;
     let text = `${ok} ${ok === 1 ? 'photo' : 'photos'} cleaned`;
     if (skipped) text += ` · skipped ${skipped} non-image ${skipped === 1 ? 'file' : 'files'}`;
-    capsule.show(text, { tone: skipped || ok < added.length ? 'warn' : 'ok' });
+    capsule.show(text, { tone: skipped || ok < stillThere.length ? 'warn' : 'ok' });
   }
 }
 
@@ -245,6 +257,7 @@ async function addFiles(fileList) {
 
 async function processItem(item) {
   item.error = null;
+  if (!item.original.length) throw new Error('This file is empty.');
   const report = analyze(item.original);
   item.report = report;
   const opts = { keepColorProfile: settings.keepColorProfile, keepOrientation: settings.keepOrientation };
@@ -347,6 +360,7 @@ function renderItem(item) {
   findingsEl.replaceChildren();
   blocksEl.replaceChildren();
   stage.classList.remove('waiting');
+  item.needsRender = false;
 
   if (item.error) {
     setStatus(li, 'Could not clean', 'danger');
@@ -363,6 +377,16 @@ function renderItem(item) {
     q('.tech').hidden = true;
     q('.findings-wrap').hidden = true;
     return;
+  }
+  // A photo that failed before (e.g. too large to convert) can succeed after an option change.
+  if (stage.classList.contains('failed')) {
+    q('.stage-error').hidden = true;
+    stage.classList.remove('failed');
+    stage.setAttribute('role', 'button');
+    stage.setAttribute('aria-pressed', 'false');
+    stage.setAttribute('aria-label', `${item.name}. Press and hold, or hold the Space key, to see what was removed.`);
+    stage.tabIndex = 0;
+    q('.findings-wrap').hidden = false;
   }
 
   if (item.url) URL.revokeObjectURL(item.url);
@@ -561,7 +585,7 @@ function layout(item) {
 }
 
 async function play(item) {
-  if (item.played || item.error) return;
+  if (item.played || item.error || !item.tags) return;
   item.played = true;
   const stage = item.li.querySelector('.stage');
   if (!item.tags.length || reducedMotion()) {
@@ -895,7 +919,9 @@ function removeItems(list) {
         for (const { item, index } of removed.sort((a, b) => a.index - b.index)) {
           items.splice(Math.min(index, items.length), 0, item);
           els.results.insertBefore(item.li, els.results.children[index] || null);
-          if (!item.played && !item.error && item.report) queuePlay(item);
+          // Photos that finished processing while removed were never drawn.
+          if (item.needsRender) renderItem(item);
+          else if (!item.played && !item.error && item.tags) queuePlay(item);
         }
         els.section.hidden = false;
         document.body.classList.add('has-photos');

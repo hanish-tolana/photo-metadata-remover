@@ -1,5 +1,5 @@
 // Offline support: keeps a copy of the app so it opens without internet.
-const CACHE = 'pixelhush-v3';
+const CACHE = 'pixelhush-v4';
 const SHELL = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/favicon-32.png',
+  './media/explainer-poster.jpg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -32,12 +33,13 @@ self.addEventListener('activate', (event) => {
 });
 
 // Network first (so updates arrive), falling back to the cached copy when offline.
-// The explainer video (media/) and range requests always go straight to the network.
+// The explainer video and range requests always go straight to the network; its poster image
+// is cached like the rest so the page has no broken image offline.
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || req.headers.has('range')) return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.includes('/media/')) return;
+  if (url.origin !== self.location.origin || url.pathname.endsWith('.mp4')) return;
   event.respondWith(
     fetch(req)
       .then((res) => {

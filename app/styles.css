@@ -86,7 +86,7 @@
 .trust .chip svg {
   width: 15px;
   height: 15px;
-  color: var(--ok);
+  color: var(--ok-text);
 }
 
 @media (max-width: 900px) {
@@ -771,7 +771,7 @@
 .stage-error svg {
   width: 34px;
   height: 34px;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .stage-error-text {
@@ -908,7 +908,7 @@
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--ok);
+  color: var(--ok-text);
 }
 
 .map-link {

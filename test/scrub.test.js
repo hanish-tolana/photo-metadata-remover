@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analyze, scrub, detectFormat, parseTiff } from '../app/scrub.js';
+import { crc32 } from '../app/zip.js';
 
 const fixture = (name) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 const labels = (report) => report.findings.map((f) => f.label);
@@ -154,6 +155,65 @@ test('JPEG: damaged files give a clear error instead of a broken result', () => 
   assert.throws(() => scrub(input.subarray(0, 300)), /cut off|damaged/);
 });
 
+test('JPEG: a file with headers but no picture data is reported as cut off', () => {
+  const input = fixture('plain.jpg');
+  const sos = jpegSegments(input).find((s) => s.m === 0xda);
+  assert.throws(() => scrub(input.subarray(0, sos.start)), /cut off/);
+  assert.throws(() => analyze(Uint8Array.from([0xff, 0xd8, 0xff])), /cut off/);
+});
+
+test('JPEG: a preview thumbnail inside the JFIF header is found and removed', () => {
+  const input = fixture('plain.jpg');
+  const [jfif] = jpegSegments(input);
+  assert.equal(jfif.m, 0xe0);
+  // Same JFIF header, but with a 2x2 RGB thumbnail (12 bytes) after it.
+  const thumb = Uint8Array.from([0xff, 0xe0, 0x00, 0x1c, ...jfif.data.subarray(0, 12), 2, 2, ...new Array(12).fill(0x7f)]);
+  const withThumb = Uint8Array.from([0xff, 0xd8, ...thumb, ...input.subarray(jfif.end)]);
+  assert.ok(labels(analyze(withThumb)).includes('Preview thumbnail'));
+  const out = scrub(withThumb);
+  assert.deepEqual(out, input, 'header rewritten to the plain 16-byte JFIF segment');
+  assert.deepEqual(analyze(out).findings, []);
+});
+
+test('EXIF: sub-IFD pointers stored with the IFD type (13) are followed', () => {
+  // Little-endian TIFF: IFD0 with one GPS pointer of type 13, GPS IFD with latitude/longitude.
+  const b = new Uint8Array(200);
+  const v = new DataView(b.buffer);
+  b.set([0x49, 0x49, 0x2a, 0x00]);
+  v.setUint32(4, 8, true);
+  v.setUint16(8, 1, true);
+  v.setUint16(10, 0x8825, true);
+  v.setUint16(12, 13, true);
+  v.setUint32(14, 1, true);
+  v.setUint32(18, 26, true); // GPS IFD at 26
+  v.setUint32(22, 0, true);
+  const entries = [
+    [0x0001, 2, 2, 0x4e], // "N"
+    [0x0002, 5, 3, 100],
+    [0x0003, 2, 2, 0x45], // "E"
+    [0x0004, 5, 3, 124],
+  ];
+  v.setUint16(26, entries.length, true);
+  entries.forEach(([tag, type, count, value], k) => {
+    const e = 28 + k * 12;
+    v.setUint16(e, tag, true);
+    v.setUint16(e + 2, type, true);
+    v.setUint32(e + 4, count, true);
+    v.setUint32(e + 8, value, true);
+  });
+  for (const [off, deg] of [[100, 10], [124, 20]]) {
+    [deg, 1, 30, 1, 0, 1].forEach((n, k) => v.setUint32(off + k * 4, n, true));
+  }
+  const tiff = parseTiff(b);
+  assert.equal(tiff.gps.get(0x0001), 'N');
+  const app1 = Uint8Array.from([0xff, 0xe1, 0x00, 2 + 6 + b.length, ...new TextEncoder().encode('Exif\0\0'), ...b]);
+  const plain = fixture('plain.jpg');
+  const jpeg = Uint8Array.from([0xff, 0xd8, ...app1, ...plain.subarray(2)]);
+  const gps = analyze(jpeg).findings.find((f) => f.label === 'GPS location');
+  assert.ok(gps, 'GPS found');
+  assert.equal(gps.value, '10.50000, 20.50000');
+});
+
 test('EXIF parser survives random corruption', () => {
   const input = fixture('photo.jpg');
   const exif = jpegSegments(input).find((s) => s.m === 0xe1);
@@ -191,6 +251,35 @@ test('PNG: cleaning keeps only image chunks and identical pixel data', () => {
   const idat = (b) => pngChunks(b).filter((c) => c.type === 'IDAT').map((c) => [...c.data]);
   assert.deepEqual(idat(out), idat(input));
   assert.ok(!pngChunks(scrub(input, { keepColorProfile: false })).some((c) => c.type === 'iCCP'));
+});
+
+test('PNG: the rotation flag in eXIf is kept on its own, like for JPEG', () => {
+  const input = scrub(fixture('image.png')); // a PNG without any eXIf chunk
+  // Insert an eXIf chunk (big-endian TIFF: camera model + Orientation 6) right after IHDR.
+  const tiff = Uint8Array.from([
+    0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00, 0x02,
+    0x01, 0x10, 0x00, 0x02, 0x00, 0x00, 0x00, 0x04, 0x53, 0x4e, 0x31, 0x00, // Model "SN1"
+    0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00, // Orientation 6
+    0x00, 0x00, 0x00, 0x00,
+  ]);
+  const body = Uint8Array.from([...new TextEncoder().encode('eXIf'), ...tiff]);
+  const chunk = new Uint8Array(12 + tiff.length);
+  const cv = new DataView(chunk.buffer);
+  cv.setUint32(0, tiff.length);
+  chunk.set(body, 4);
+  cv.setUint32(8 + tiff.length, crc32(body));
+  const ihdrEnd = 8 + 25;
+  const png = Uint8Array.from([...input.subarray(0, ihdrEnd), ...chunk, ...input.subarray(ihdrEnd)]);
+  assert.equal(analyze(png).orientation, 6);
+
+  const out = scrub(png);
+  assert.deepEqual(analyze(out).findings, []);
+  const exif = pngChunks(out).filter((c) => c.type === 'eXIf');
+  assert.equal(exif.length, 1);
+  assert.deepEqual([...parseTiff(exif[0].data).ifd0.entries()], [[0x0112, 6]]);
+  const types = pngChunks(out).map((c) => c.type);
+  assert.ok(types.indexOf('eXIf') < types.indexOf('IDAT'), 'before the image data');
+  assert.ok(!pngChunks(scrub(png, { keepOrientation: false })).some((c) => c.type === 'eXIf'));
 });
 
 // --- WebP
