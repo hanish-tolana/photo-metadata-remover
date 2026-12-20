@@ -1,5 +1,5 @@
 // Offline support: keeps a copy of the app so it opens without internet.
-const CACHE = 'pixelhush-v2';
+const CACHE = 'pixelhush-v3';
 const SHELL = [
   './',
   './index.html',

@@ -337,19 +337,20 @@ canvas {
   background: linear-gradient(180deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 3%));
   -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
   backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
-  box-shadow:
+  --liquid-shadow:
     inset 1.5px 1.5px 0.5px -0.5px rgb(255 255 255 / 72%),
     inset -1px -1px 0.5px -0.5px rgb(255 255 255 / 40%),
     inset 0 0 0 1px rgb(255 255 255 / 10%),
     inset 0 0 14px 2px rgb(255 255 255 / 5%),
     0 10px 30px -10px rgb(0 0 0 / 45%),
     0 1px 2px rgb(0 0 0 / 20%);
+  box-shadow: var(--liquid-shadow);
 }
 
 @media (prefers-color-scheme: light) {
   .liquid {
     background: linear-gradient(180deg, rgb(255 255 255 / 52%), rgb(255 255 255 / 30%));
-    box-shadow:
+    --liquid-shadow:
       inset 1.5px 1.5px 0.5px -0.5px rgb(255 255 255 / 100%),
       inset -1px -1px 0.5px -0.5px rgb(255 255 255 / 80%),
       inset 0 0 0 1px rgb(255 255 255 / 45%),
@@ -409,6 +410,11 @@ canvas {
 .btn.liquid {
   --btn-bg: linear-gradient(180deg, rgb(255 255 255 / 10%), rgb(255 255 255 / 3%));
   border-radius: 999px;
+}
+
+/* Higher specificity than the plain .btn shadow further down, so the specular rim survives. */
+.btn.liquid.liquid {
+  box-shadow: var(--liquid-shadow);
 }
 
 @media (prefers-color-scheme: light) {
