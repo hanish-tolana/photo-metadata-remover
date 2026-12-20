@@ -48,7 +48,9 @@ function concat(parts) {
 }
 
 function cleanText(s) {
-  return s.replace(/\0+$/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
+  // One pass over control characters (NULs included). A separate /\0+$/ pass took quadratic
+  // time on long NUL runs, so a crafted 1 MB text block could freeze the page.
+  return s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
 }
 
 export function formatBytes(n) {
@@ -99,6 +101,10 @@ export function parseTiff(bytes) {
   const u32 = (o) => view.getUint32(o, le);
   const seen = new Set();
   const out = { ifd0: new Map(), exif: new Map(), gps: new Map(), ifd1: new Map() };
+  // Real EXIF holds well under 64 KB of values. Crafted files can point thousands of entries at
+  // the same large area; past this many decoded bytes values are only measured, so a small file
+  // can't freeze the page or use gigabytes of memory.
+  let budget = 256 * 1024;
 
   function readValue(type, count, off) {
     switch (type) {
@@ -158,6 +164,13 @@ export function parseTiff(bytes) {
       if ((type === 7 || type === 1) && n > 4096) {
         target.set(tag, { length: total });
         continue;
+      }
+      if (total > 4) {
+        if (total > budget) {
+          target.set(tag, { length: total });
+          continue;
+        }
+        budget -= total;
       }
       target.set(tag, readValue(type, n, valueOff));
     }
@@ -330,17 +343,37 @@ function orientationOf(tiff) {
 
 // ---------------------------------------------------------------- XMP (XML text)
 
+// The patterns below never let [^...]* run past a "<", and the closing tag is found with a
+// separate search: a lazy match or [^>]* would rescan the rest of the text for every unclosed
+// tag, which takes minutes on a crafted XMP block.
+const XML_ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+
+/** XML escapes as text: "Smith &amp; Co" → "Smith & Co". */
+function xmlText(s) {
+  return s.replace(/&(?:#x([0-9a-fA-F]{1,6})|#(\d{1,7})|(lt|gt|amp|quot|apos));/g, (m, hex, dec, name) => {
+    if (name) return XML_ENTITIES[name];
+    const cp = hex ? parseInt(hex, 16) : Number(dec);
+    return cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+  });
+}
+
 function xmpValue(xml, name) {
   const attr = new RegExp(`${name}\\s*=\\s*"([^"]*)"`, 'i').exec(xml);
-  if (attr) return attr[1].trim();
-  const el = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i').exec(xml);
-  if (!el) return '';
-  const li = /<rdf:li[^>]*>([^<]*)<\/rdf:li>/i.exec(el[1]);
-  return (li ? li[1] : el[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+  if (attr) return xmlText(attr[1]).trim();
+  const open = new RegExp(`<${name}(?:\\s[^<>]*)?>`, 'i').exec(xml);
+  if (!open) return '';
+  const close = new RegExp(`</${name}>`, 'ig');
+  close.lastIndex = open.index + open[0].length;
+  const end = close.exec(xml);
+  if (!end) return '';
+  const inner = xml.slice(open.index + open[0].length, end.index);
+  const li = /<rdf:li[^<>]*>([^<]*)<\/rdf:li>/i.exec(inner);
+  return xmlText(li ? li[1] : inner.replace(/<[^<>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 
 function xmpCoord(s) {
-  // XMP GPS format: "DDD,MM,SSk" or "DDD,MM.mmk"
+  // XMP GPS format: "DDD,MM,SSk" or "DDD,MM.mmk". Real values are short; long ones are not coordinates.
+  if (s.length > 64) return null;
   const m = /^\s*(\d+(?:\.\d+)?)(?:,(\d+(?:\.\d+)?))?(?:,(\d+(?:\.\d+)?))?\s*([NSEW])?\s*$/i.exec(s);
   if (!m) return null;
   return gpsToDecimal([+m[1], +(m[2] || 0), +(m[3] || 0)], (m[4] || '').toUpperCase());
@@ -361,7 +394,7 @@ export function xmpFindings(xml) {
 
   const creator = xmpValue(xml, 'dc:creator');
   if (creator) f.push({ category: 'people', severity: 'high', label: 'Creator', value: creator, source });
-  const faces = [...xml.matchAll(/mwg-rs:Name\s*=\s*"([^"]+)"|<mwg-rs:Name>([^<]+)<\/mwg-rs:Name>/gi)].map((m) => (m[1] || m[2]).trim());
+  const faces = [...xml.matchAll(/mwg-rs:Name\s*=\s*"([^"]+)"|<mwg-rs:Name>([^<]+)<\/mwg-rs:Name>/gi)].map((m) => xmlText(m[1] || m[2]).trim());
   if (faces.length) f.push({ category: 'people', severity: 'high', label: 'People tagged in photo', value: [...new Set(faces)].join(', '), source });
 
   const make = xmpValue(xml, 'tiff:Make');
@@ -411,10 +444,9 @@ function walkJpeg(bytes) {
       eoiEnd = i;
       break;
     }
-    if ((marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
-      segments.push({ marker, start, end: i, dataStart: i });
-      continue;
-    }
+    // Restart and TEM markers carry nothing outside scan data (inside a scan they are handled
+    // below). They are skipped, not listed: a file made of millions of them used gigabytes.
+    if ((marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) continue;
     if (i + 2 > n) throw new Error('This JPEG file is cut off.');
     const len = (bytes[i] << 8) | bytes[i + 1];
     const end = i + len;
@@ -779,6 +811,8 @@ function analyzeWebp(bytes) {
   const findings = [];
   const blocks = [];
   let hasIcc = false;
+  let orientation = 1;
+  const extended = chunks.some((c) => c.type === 'VP8X'); // stripWebp keeps the flag only then
   for (const c of chunks) {
     const data = bytes.subarray(c.dataStart, c.dataEnd);
     const size = c.end - c.start;
@@ -788,7 +822,9 @@ function analyzeWebp(bytes) {
     }
     if (WEBP_KEEP.has(c.type)) continue;
     if (c.type === 'EXIF') {
-      findings.push(...exifFindings(parseTiff(tiffFromExifPayload(data) || data)));
+      const tiff = parseTiff(tiffFromExifPayload(data) || data);
+      if (orientation === 1 && extended) orientation = orientationOf(tiff);
+      findings.push(...exifFindings(tiff));
       blocks.push({ name: 'EXIF', size });
     } else if (c.type === 'XMP ') {
       findings.push(...xmpFindings(utf8.decode(data)));
@@ -803,23 +839,39 @@ function analyzeWebp(bytes) {
     findings.push({ category: 'hidden', severity: 'medium', label: 'Hidden data after the image', value: `${formatBytes(trailer)} appended to the file`, source: 'File trailer' });
     blocks.push({ name: 'Data after end of image', size: trailer });
   }
-  return { findings, blocks, orientation: 1, hasIcc };
+  return { findings, blocks, orientation, hasIcc };
 }
 
 function stripWebp(bytes, opts) {
   const { chunks } = walkWebp(bytes);
+  const extended = chunks.some((c) => c.type === 'VP8X'); // only this layout may carry EXIF
   const parts = [];
   let keptIcc = false;
+  let keptExif = false;
   for (const c of chunks) {
     if (WEBP_KEEP.has(c.type) || (c.type === 'ICCP' && opts.keepColorProfile)) {
       if (c.type === 'ICCP') keptIcc = true;
       parts.push(bytes.slice(c.start, c.end));
+    } else if (c.type === 'EXIF' && opts.keepOrientation && extended && !keptExif) {
+      // Like JPEG and PNG: keep just the rotation flag, in the same place. Chromium ignores it in
+      // WebP, but apps that apply it would otherwise show the cleaned copy sideways.
+      const data = bytes.subarray(c.dataStart, c.dataEnd);
+      const orientation = orientationOf(parseTiff(tiffFromExifPayload(data) || data));
+      if (orientation !== 1) {
+        const tiff = orientationSegment(orientation).subarray(10); // 26 bytes, even: no padding
+        const chunk = new Uint8Array(8 + tiff.length);
+        chunk.set([0x45, 0x58, 0x49, 0x46, tiff.length, 0, 0, 0]); // "EXIF", little-endian size
+        chunk.set(tiff, 8);
+        parts.push(chunk);
+        keptExif = true;
+      }
     }
   }
   for (const p of parts) {
     if (ascii(p, 0, 4) === 'VP8X' && p.length >= 9) {
-      // Flags byte: clear EXIF (0x08) and XMP (0x04); clear ICC (0x20) if we dropped it.
-      p[8] &= ~(0x08 | 0x04 | (keptIcc ? 0 : 0x20));
+      // Flags byte: clear EXIF (0x08) unless the rotation flag stays, XMP (0x04), and ICC (0x20)
+      // if we dropped it.
+      p[8] &= ~((keptExif ? 0 : 0x08) | 0x04 | (keptIcc ? 0 : 0x20));
     }
   }
   const body = concat(parts);
@@ -940,6 +992,34 @@ function analyzeIsoBmff(bytes) {
 // ---------------------------------------------------------------- public API
 
 const SEVERITY_RANK = { high: 0, medium: 1, low: 2 };
+const MAX_FINDINGS = 100;
+const MAX_BLOCKS = 50;
+
+/**
+ * Keeps the lists short enough to show. Repeated blocks are merged ("Extended XMP ×12"), and a
+ * crafted file with hundreds of thousands of tiny blocks gets one summary row for the rest
+ * (listing them all froze the page). Findings must already be sorted, most serious first.
+ */
+function boundLists(findings, blocks) {
+  const groups = new Map();
+  for (const b of blocks) {
+    const g = groups.get(b.name);
+    if (g) {
+      g.size += b.size;
+      g.count++;
+    } else groups.set(b.name, { name: b.name, size: b.size, count: 1 });
+  }
+  let merged = [...groups.values()].map((g) => ({ name: g.count > 1 ? `${g.name} ×${g.count}` : g.name, size: g.size }));
+  if (merged.length > MAX_BLOCKS) {
+    const rest = merged.slice(MAX_BLOCKS - 1);
+    merged = [...merged.slice(0, MAX_BLOCKS - 1), { name: `${rest.length} more blocks`, size: rest.reduce((n, b) => n + b.size, 0) }];
+  }
+  if (findings.length > MAX_FINDINGS) {
+    const rest = findings.length - (MAX_FINDINGS - 1);
+    findings = [...findings.slice(0, MAX_FINDINGS - 1), { category: 'hidden', severity: 'low', label: 'More hidden data', value: `${rest} more items`, source: 'File' }];
+  }
+  return { findings, blocks: merged };
+}
 
 /** Reads an image and lists the hidden data in it. Never throws for unknown formats. */
 export function analyze(bytes) {
@@ -974,6 +1054,7 @@ export function analyze(bytes) {
     return true;
   });
   result.findings.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
+  Object.assign(result, boundLists(result.findings, result.blocks));
   return { format, ...result };
 }
 

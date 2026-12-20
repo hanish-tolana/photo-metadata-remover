@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { crc32, makeZip, uniqueNames } from '../app/zip.js';
+import { crc32, makeZip, safeName, uniqueNames } from '../app/zip.js';
 
 test('crc32 matches the standard check value', () => {
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
@@ -12,6 +12,15 @@ test('crc32 matches the standard check value', () => {
 
 test('duplicate names get numbered', () => {
   assert.deepEqual(uniqueNames(['a.jpg', 'A.jpg', 'a.jpg', 'b']), ['a.jpg', 'A (2).jpg', 'a (3).jpg', 'b']);
+});
+
+test('names from files never become folders or names Windows refuses', () => {
+  assert.equal(safeName('..\\..\\Startup\\evil-clean.jpg'), '.._.._Startup_evil-clean.jpg');
+  assert.equal(safeName('../x/y.jpg'), '.._x_y.jpg');
+  assert.equal(safeName('a:b*c?"<d>|e\tf.jpg'), 'a_b_c___d__e_f.jpg');
+  assert.equal(safeName('photo café.png'), 'photo café.png');
+  // "é" written as e + combining accent is the same file name as "é" on macOS.
+  assert.deepEqual(uniqueNames(['café.jpg', 'cafe\u0301.jpg'].map(safeName)), ['café.jpg', 'café (2).jpg']);
 });
 
 test('zip archive is readable by a standard unzip implementation', (t) => {

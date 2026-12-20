@@ -25,6 +25,15 @@ function dosDateTime(date) {
   };
 }
 
+/**
+ * A plain file name for the archive. Names come from the user's files and can hold "\" or "/"
+ * (folders, even "..\..\" on extraction), characters Windows refuses (: * ? " < > |), control
+ * characters, or decomposed accents that macOS treats as the same name as composed ones.
+ */
+export function safeName(name) {
+  return name.normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_');
+}
+
 /** Makes names unique inside the archive: photo.jpg, photo (2).jpg, ... */
 export function uniqueNames(names) {
   const used = new Set();
@@ -47,7 +56,7 @@ export function uniqueNames(names) {
 export function makeZip(files, date = new Date()) {
   const enc = new TextEncoder();
   const { time, date: day } = dosDateTime(date);
-  const names = uniqueNames(files.map((f) => f.name));
+  const names = uniqueNames(files.map((f) => safeName(f.name)));
   const locals = [];
   const centrals = [];
   let offset = 0;

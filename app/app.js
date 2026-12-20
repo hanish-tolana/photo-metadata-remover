@@ -114,7 +114,8 @@ for (const [el, key] of [
       else item.needsRender = true; // removed meanwhile: drawn again if the removal is undone
     }
     updateSummary();
-    if (live.length) capsule.show(`Updated ${live.length} ${live.length === 1 ? 'photo' : 'photos'}`, { tone: 'ok' });
+    // Keeps a pending Undo on screen.
+    if (live.length && !pendingUndo) capsule.show(`Updated ${live.length} ${live.length === 1 ? 'photo' : 'photos'}`, { tone: 'ok' });
   });
 }
 
@@ -227,9 +228,9 @@ async function addFiles(fileList) {
   if (added.length) requestAnimationFrame(() => els.section.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }));
 
   for (const [n, item] of added.entries()) {
-    // Photos removed meanwhile are still processed (Undo can bring them back) but must not
-    // replace the Undo capsule with progress.
-    if (added.length > 1 && items.includes(item)) capsule.show(`Scanning ${n + 1} of ${added.length}`, { progress: n / added.length, sticky: true });
+    // Photos removed meanwhile are still processed (Undo can bring them back). Progress must not
+    // replace the Undo capsule, also when only some of the photos were removed.
+    if (added.length > 1 && items.includes(item) && !pendingUndo) capsule.show(`Scanning ${n + 1} of ${added.length}`, { progress: n / added.length, sticky: true });
     try {
       item.original = new Uint8Array(await item.file.arrayBuffer());
       await processItem(item);
@@ -245,7 +246,7 @@ async function addFiles(fileList) {
     updateSummary();
   }
   const stillThere = added.filter((i) => items.includes(i));
-  if ((added.length > 1 || skipped) && stillThere.length) {
+  if ((added.length > 1 || skipped) && stillThere.length && !pendingUndo) {
     const ok = stillThere.filter((i) => !i.error).length;
     let text = `${ok} ${ok === 1 ? 'photo' : 'photos'} cleaned`;
     if (skipped) text += ` · skipped ${skipped} non-image ${skipped === 1 ? 'file' : 'files'}`;
@@ -460,7 +461,10 @@ function renderItem(item) {
   q('.seal').classList.toggle('neutral', findings.length === 0);
   q('.seal-text').textContent = findings.length ? 'Clean' : 'Nothing hidden';
   if (!findings.length) {
+    // Nothing to reveal, so not a button (and not a tab stop that does nothing).
     stage.removeAttribute('aria-pressed');
+    stage.setAttribute('role', 'img');
+    stage.tabIndex = -1;
     stage.setAttribute('aria-label', `${item.name}: nothing hidden was found`);
   }
 
@@ -898,9 +902,15 @@ async function shareItems(list) {
 }
 els.shareAll.addEventListener('click', () => shareItems(items));
 
+// A removal can be undone while its capsule shows: with the Undo button, or Ctrl+Z (Cmd+Z), which
+// fx.js wires up so keyboard users can reach it in time. The capsule stays while it is pointed at or focused.
+const UNDO_MS = 9000;
+let pendingUndo = null;
+
 function removeItems(list) {
   const removed = list.map((item) => ({ item, index: items.indexOf(item) })).filter((r) => r.index >= 0);
   if (!removed.length) return;
+  const hadFocus = removed.some(({ item }) => item.li.contains(document.activeElement));
   for (const { item } of removed) {
     items.splice(items.indexOf(item), 1);
     const stage = item.li.querySelector('.stage');
@@ -909,31 +919,42 @@ function removeItems(list) {
     item.li.remove();
   }
   updateSummary();
+  // Keyboard users stay in place: focus moves to the next photo (or the one before it).
+  if (hadFocus) {
+    const next = els.results.children[removed[0].index] || els.results.lastElementChild;
+    (next ? next.querySelector('.stage') : els.choose).focus();
+  }
   let undone = false;
+  const undo = () => {
+    // Runs once, and only for the latest removal: the hidden capsule button keeps focus after a
+    // first press, and a second Enter used to put every photo in the list twice.
+    if (pendingUndo !== undo) return;
+    pendingUndo = null;
+    undone = true;
+    capsule.hide();
+    for (const { item, index } of removed.sort((a, b) => a.index - b.index)) {
+      items.splice(Math.min(index, items.length), 0, item);
+      els.results.insertBefore(item.li, els.results.children[index] || null);
+      // Photos that finished processing while removed were never drawn.
+      if (item.needsRender) renderItem(item);
+      else if (!item.played && !item.error && item.tags) queuePlay(item);
+    }
+    els.section.hidden = false;
+    document.body.classList.add('has-photos');
+    showBar();
+    updateSummary();
+    const a = document.activeElement;
+    if (!a || a === document.body || a.closest('.capsule')) removed[0].item.li.querySelector('.stage').focus();
+  };
+  pendingUndo = undo;
   const label = removed.length === 1 ? `Removed ${removed[0].item.name}` : `Cleared ${removed.length} photos`;
-  capsule.show(label, {
-    action: {
-      label: 'Undo',
-      onClick: () => {
-        undone = true;
-        for (const { item, index } of removed.sort((a, b) => a.index - b.index)) {
-          items.splice(Math.min(index, items.length), 0, item);
-          els.results.insertBefore(item.li, els.results.children[index] || null);
-          // Photos that finished processing while removed were never drawn.
-          if (item.needsRender) renderItem(item);
-          else if (!item.played && !item.error && item.tags) queuePlay(item);
-        }
-        els.section.hidden = false;
-        document.body.classList.add('has-photos');
-        showBar();
-        updateSummary();
-      },
-    },
-  });
-  setTimeout(() => {
+  // The photos' memory is let go only once the Undo can no longer be used (the capsule hid or was replaced).
+  const expire = () => {
+    if (pendingUndo === undo) pendingUndo = null;
     if (undone) return;
     for (const { item } of removed) if (!items.includes(item) && item.url) URL.revokeObjectURL(item.url);
-  }, 9000);
+  };
+  capsule.show(label, { duration: UNDO_MS, action: { label: 'Undo', onClick: undo, onExpire: expire } });
 }
 
 els.clear.addEventListener('click', () => {

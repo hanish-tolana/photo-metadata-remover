@@ -48,8 +48,8 @@ Pixel Hush shows you what is hidden in each photo, then removes it.
 - **Keeps what is safe**: the color profile (so colors stay accurate) and the rotation flag (so sideways photos stay
   upright). Both can be turned off.
 - **Many photos at once**: drag and drop, choose files, or paste. A running total shows how many items were
-  removed. Download one at a time or all as a ZIP from the floating bar, and undo if you clear by mistake. On
-  phones, you can share straight to other apps.
+  removed. Download one at a time or all as a ZIP from the floating bar, and undo (or press Ctrl+Z) if you
+  clear by mistake. On phones, you can share straight to other apps.
 - **Feels like a native app**: light and dark mode, Apple-style glass, works on phones, and respects "reduce
   motion" (then the photos simply show the list and the seal, with no animation).
 - **Checks its own work**: every cleaned file is scanned again, and only shows "Cleaned" when nothing is left.
@@ -99,8 +99,10 @@ check the photo itself before you post it.
   APP1 (EXIF/XMP), APP2 MPF, APP3 to APP15 (IPTC, C2PA and others), comments and anything after the end-of-image
   marker. When the photo is rotated, a 36-byte EXIF block containing only the orientation is written back.
 - **PNG**: keeps only image and color chunks (`IHDR`, `PLTE`, `IDAT`, `IEND`, `tRNS`, `gAMA`, `cHRM`, `sRGB`,
-  `iCCP`, `pHYs` and similar, plus APNG animation chunks) and drops text, EXIF, time and unknown chunks.
+  `iCCP`, `pHYs` and similar, plus APNG animation chunks) and drops text, EXIF, time and unknown chunks. A
+  rotated image keeps an `eXIf` chunk with only the orientation, like JPEG.
 - **WebP**: drops `EXIF`, `XMP ` and unknown chunks, clears the matching flags in `VP8X` and fixes the RIFF size.
+  A rotated image keeps an `EXIF` chunk with only the orientation, like JPEG.
 - **GIF**: drops comment and application extensions except the looping setting.
 
 It is plain JavaScript with no dependencies. The same code runs on the website and in the desktop apps (an
@@ -115,7 +117,7 @@ over the photo and where they go (always inside the picture, never overlapping),
 python -m http.server 8080 -d app
 # then open http://localhost:8080
 
-# tests (Node.js 20+)
+# tests (Node.js 22+)
 npm test
 
 # desktop app

@@ -998,6 +998,26 @@ body.has-photos main {
   }
 }
 
+/* Phones (and 400% zoom): Share, "Download all (12)" and Clear need the whole bar, or the count
+   and Share slide off the left edge. The count is in the results heading too, and Share keeps
+   its text as the accessible name. */
+@media (max-width: 440px) {
+  .action-bar {
+    justify-content: center;
+    padding-left: 7px;
+  }
+
+  .action-count {
+    display: none;
+  }
+
+  #share-all {
+    gap: 0;
+    padding: 0 8px;
+    font-size: 0;
+  }
+}
+
 /* ------------------------------------------------------------------ learn, tour, footer */
 
 .feature-icon.sev-high {

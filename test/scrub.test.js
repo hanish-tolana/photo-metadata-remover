@@ -305,6 +305,38 @@ test('WebP: cleaning drops EXIF/XMP chunks and fixes the header', () => {
   assert.deepEqual(image(out), image(input));
 });
 
+test('WebP: the rotation flag in EXIF is kept on its own, like for JPEG and PNG', () => {
+  const base = scrub(fixture('image.webp')); // extended (VP8X) WebP without EXIF or XMP
+  const tiff = Uint8Array.from([
+    0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00, 0x02,
+    0x01, 0x10, 0x00, 0x02, 0x00, 0x00, 0x00, 0x04, 0x53, 0x4e, 0x31, 0x00, // Model "SN1"
+    0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00, // Orientation 6
+    0x00, 0x00, 0x00, 0x00,
+  ]);
+  const chunk = new Uint8Array(8 + tiff.length);
+  chunk.set(new TextEncoder().encode('EXIF'));
+  new DataView(chunk.buffer).setUint32(4, tiff.length, true);
+  chunk.set(tiff, 8);
+  const webp = Uint8Array.from([...base, ...chunk]);
+  new DataView(webp.buffer).setUint32(4, webp.length - 8, true);
+  webp[20] |= 0x08; // VP8X: has EXIF
+  const r = analyze(webp);
+  assert.equal(r.orientation, 6);
+  assert.ok(labels(r).includes('Camera / phone model'));
+
+  const out = scrub(webp);
+  assert.deepEqual(analyze(out).findings, []);
+  const exif = riffChunks(out).filter((c) => c.type === 'EXIF');
+  assert.equal(exif.length, 1);
+  assert.deepEqual([...parseTiff(exif[0].data).ifd0.entries()], [[0x0112, 6]]);
+  assert.equal(riffChunks(out).find((c) => c.type === 'VP8X').data[0] & 0x08, 0x08, 'EXIF flag stays set');
+  assert.equal(new DataView(out.buffer).getUint32(4, true), out.length - 8, 'RIFF size');
+
+  const none = scrub(webp, { keepOrientation: false });
+  assert.ok(!riffChunks(none).some((c) => c.type === 'EXIF'));
+  assert.equal(riffChunks(none).find((c) => c.type === 'VP8X').data[0] & 0x08, 0);
+});
+
 // --- GIF
 
 test('GIF: removes comments and keeps animation frames and looping', () => {
@@ -317,6 +349,109 @@ test('GIF: removes comments and keeps animation frames and looping', () => {
   assert.ok(!text.includes('Baker Street'));
   assert.ok(text.includes('NETSCAPE2.0'), 'loop setting kept');
   assert.equal(out.at(-1), 0x3b);
+});
+
+// --- crafted files (must not freeze the page or use gigabytes)
+
+const latin1 = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff);
+const cat = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
+
+function withPngChunks(png, chunks) {
+  const out = [png.subarray(0, png.length - 12)];
+  for (const [type, data] of chunks) {
+    const c = new Uint8Array(12 + data.length);
+    const v = new DataView(c.buffer);
+    v.setUint32(0, data.length);
+    c.set(latin1(type), 4);
+    c.set(data, 8);
+    v.setUint32(8 + data.length, crc32(c.subarray(4, 8 + data.length)));
+    out.push(c);
+  }
+  out.push(png.subarray(png.length - 12));
+  const all = new Uint8Array(out.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of out) {
+    all.set(p, o);
+    o += p.length;
+  }
+  return all;
+}
+
+const timed = (fn) => {
+  const t = performance.now();
+  const value = fn();
+  return { value, ms: performance.now() - t };
+};
+
+test('crafted text and XMP blocks are read in linear time', () => {
+  const png = scrub(fixture('image.png'));
+  const xmp = (xml) => ['iTXt', latin1(`XML:com.adobe.xmp\0\0\0\0\0${xml}`)];
+  const nuls = new Uint8Array(1 << 20);
+  const crafted = withPngChunks(png, [
+    ['tEXt', cat(latin1('Comment\0'), nuls, latin1('x'))], // 1 MB of NULs, then a letter
+    xmp(`<dc:creator>${'<'.repeat(200000)}</dc:creator>`),
+    xmp('<dc:description>'.repeat(60000)),
+    xmp(`<x exif:GPSLatitude="1${' '.repeat(200000)}x" exif:GPSLongitude="2"/>`),
+    xmp('<dc:title><rdf:Alt><rdf:li xml:lang="x-default">Ok</rdf:li></rdf:Alt></dc:title><dc:creator><rdf:Seq><rdf:li>Jane Example</rdf:li></rdf:Seq></dc:creator>'),
+  ]);
+  const { value: r, ms } = timed(() => analyze(crafted));
+  assert.ok(ms < 3000, `took ${Math.round(ms)} ms`); // minutes before the fix
+  assert.ok(r.findings.some((f) => f.label === 'Comment' || f.label === 'Text: Comment'));
+  assert.ok(r.findings.some((f) => f.label === 'Creator' && f.value === 'Jane Example'), 'normal XMP still read');
+  assert.ok(!r.findings.some((f) => f.label === 'GPS location'), 'a 200 kB string is not a coordinate');
+  assert.deepEqual(analyze(scrub(crafted)).findings, []);
+});
+
+test('XMP: XML escapes are shown as plain text', () => {
+  const xml =
+    '<rdf:Description photoshop:City="Smith &amp; Sons &#xA9; &#169;"><dc:creator><rdf:Seq><rdf:li>&lt;Jane&gt; &quot;J&quot; O&apos;Neil</rdf:li></rdf:Seq></dc:creator><mwg-rs:Name>A &amp; B</mwg-rs:Name></rdf:Description>';
+  const png = withPngChunks(scrub(fixture('image.png')), [['iTXt', latin1(`XML:com.adobe.xmp\0\0\0\0\0${xml}`)]]);
+  const value = (label) => analyze(png).findings.find((f) => f.label === label)?.value;
+  assert.equal(value('Place name'), 'Smith & Sons © ©');
+  assert.equal(value('Creator'), '<Jane> "J" O\'Neil');
+  assert.equal(value('People tagged in photo'), 'A & B');
+});
+
+test('EXIF with thousands of entries pointing at one large value stays fast and small', () => {
+  // 60 000 SHORT arrays of 500 000 values each, all at the same offset: 30 billion values.
+  const n = 60000;
+  const count = 500000;
+  const tableEnd = 8 + 2 + n * 12 + 4;
+  const t = new Uint8Array(tableEnd + count * 2);
+  const v = new DataView(t.buffer);
+  t.set(latin1('MM\0*'));
+  v.setUint32(4, 8);
+  v.setUint16(8, n);
+  for (let i = 0; i < n; i++) {
+    const e = 10 + i * 12;
+    v.setUint16(e, i === 0 ? 0x0112 : 0x1000 + i);
+    v.setUint16(e + 2, 3);
+    v.setUint32(e + 4, i === 0 ? 1 : count);
+    v.setUint32(e + 8, i === 0 ? 0x00060000 : tableEnd); // entry 0: Orientation 6, inline
+  }
+  const { value: tiff, ms } = timed(() => parseTiff(t));
+  assert.ok(ms < 2000, `took ${Math.round(ms)} ms`); // ran out of memory before the fix
+  assert.equal(tiff.ifd0.get(0x0112), 6, 'small values are still read');
+  assert.deepEqual(tiff.ifd0.get(0x1001), { length: count * 2 }, 'huge ones are only measured');
+  const png = withPngChunks(scrub(fixture('image.png')), [['eXIf', t]]);
+  assert.equal(analyze(png).orientation, 6);
+});
+
+test('a flood of tiny blocks is merged and capped instead of listed one by one', () => {
+  const plain = fixture('plain.jpg');
+  const app3 = new Uint8Array(4000).map((_, i) => [0xff, 0xe3, 0x00, 0x02][i % 4]); // 1000 empty APP3 segments
+  const rst = new Uint8Array(2000).map((_, i) => (i % 2 ? 0xd0 : 0xff)); // 1000 stray restart markers
+  const jpeg = cat(plain.subarray(0, 2), app3, rst, plain.subarray(2));
+  assert.deepEqual(analyze(jpeg).blocks, [{ name: 'APP3 app data ×1000', size: 4000 }]);
+  assert.deepEqual(scrub(jpeg), plain, 'stray restart markers outside the picture data are dropped');
+
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  const unknown = Array.from({ length: 300 }, (_, i) => [`q${letters[i % 26]}${letters[Math.floor(i / 26) % 26]}x`, new Uint8Array(0)]);
+  const r = analyze(withPngChunks(scrub(fixture('image.png')), unknown));
+  assert.equal(r.findings.length, 100);
+  assert.deepEqual(r.findings.at(-1), { category: 'hidden', severity: 'low', label: 'More hidden data', value: '201 more items', source: 'File' });
+  assert.equal(r.blocks.length, 50);
+  assert.equal(r.blocks.at(-1).name, '251 more blocks');
 });
 
 // --- unknown data

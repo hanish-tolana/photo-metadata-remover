@@ -1,5 +1,5 @@
 // Offline support: keeps a copy of the app so it opens without internet.
-const CACHE = 'pixelhush-v4';
+const CACHE = 'pixelhush-v5';
 const SHELL = [
   './',
   './index.html',
@@ -20,7 +20,14 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the HTTP cache (GitHub Pages keeps files 10 minutes), so a new version
+  // never stores old copies of its files.
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
