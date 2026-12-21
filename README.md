@@ -6,7 +6,8 @@
 
 <p align="center">
   See and remove the hidden data in your photos before you share them.<br>
-  GPS location, phone model, serial numbers, names and dates are removed. Nothing is uploaded.
+  GPS location, phone model, serial numbers, names and dates are removed.<br>
+  Resize, shrink and rename a whole batch in the same step. Nothing is uploaded.
 </p>
 
 <p align="center">
@@ -44,7 +45,15 @@ Pixel Hush shows you what is hidden in each photo, then removes it.
 - **Shows the full list** beside every photo: location (with a map link), names, device, serial numbers, dates,
   comments, AI-generation prompts, editing history, preview thumbnails, motion-photo video clips and more.
 - **No quality loss** for JPEG, PNG, WebP and GIF. Metadata blocks are cut out and the picture data is copied byte
-  for byte. The tests check this pixel for pixel.
+  for byte. The tests check this pixel for pixel. (Resize and Reduce file size draw the photo again, at the size
+  and quality you choose; the app says so when they are on.)
+- **Resize**: scale by percent, set the longest side (1080, 1920, 4K or any number), or fit inside a width and
+  height. The shape of the photo is always kept, and small photos are not enlarged unless you ask.
+- **Reduce file size**: lower the quality with a slider, or keep every file under a limit such as 500 KB (the app
+  finds the best quality that fits, and only makes the picture smaller when it has to). Save as JPEG, WebP or PNG.
+  A file is never made bigger by reducing it.
+- **Rename all**: give a whole batch new names with `{n}` (01, 02, 03 from any start number), `{name}` (the old
+  name), `{date}` (today) and `{w}x{h}` (the size), with a live preview. Names that would clash get (2), (3).
 - **Keeps what is safe**: the color profile (so colors stay accurate) and the rotation flag (so sideways photos stay
   upright). Both can be turned off.
 - **Many photos at once**: drag and drop, choose files, or paste. A running total shows how many items were
@@ -107,7 +116,8 @@ check the photo itself before you post it.
 
 It is plain JavaScript with no dependencies. The same code runs on the website and in the desktop apps (an
 [Electron](https://www.electronjs.org/) shell in `desktop/`). `app/tags.js` decides which findings become tags
-over the photo and where they go (always inside the picture, never overlapping), and `app/glass.css` with
+over the photo and where they go (always inside the picture, never overlapping), `app/tools.js` holds the rules
+for sizes, size limits and names, and `app/glass.css` with
 `app/fx.js` is the glass design system the interface is built on.
 
 ## Contributing

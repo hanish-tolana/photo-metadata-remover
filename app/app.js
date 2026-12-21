@@ -1,6 +1,7 @@
 import { initFx, capsule, countUp, haptic, reducedMotion } from './fx.js';
 import { analyze, scrub, LOSSLESS_FORMATS, formatBytes } from './scrub.js';
-import { makeZip } from './zip.js';
+import { makeZip, safeName, uniqueNames } from './zip.js';
+import { normalizeTools, TOOL_DEFAULTS, targetSize, needsRedraw, outputFormat, encodeQuality, isLossy, fitToBytes, planNames, patternIsUnique, describeTools } from './tools.js';
 import { pickTags, placeTags } from './tags.js';
 
 initFx();
@@ -34,6 +35,24 @@ const els = {
   optOrientation: $('#opt-orientation'),
   optSuffix: $('#opt-suffix'),
   optionsSummary: $('#options-summary'),
+  options: $('#options'),
+  toolResize: $('#tool-resize'),
+  toolPercent: $('#tool-percent'),
+  toolPercentNum: $('#tool-percent-num'),
+  toolLongest: $('#tool-longest'),
+  toolBoxW: $('#tool-box-w'),
+  toolBoxH: $('#tool-box-h'),
+  toolEnlarge: $('#tool-enlarge'),
+  toolReduce: $('#tool-reduce'),
+  toolFormat: $('#tool-format'),
+  toolQuality: $('#tool-quality'),
+  toolQualityOut: $('#tool-quality-out'),
+  toolMaxKB: $('#tool-maxkb'),
+  toolNote: $('#tool-note'),
+  toolRename: $('#tool-rename'),
+  toolStart: $('#tool-start'),
+  toolReset: $('#tool-reset'),
+  renamePreview: $('#rename-preview'),
 };
 
 const MIME = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
@@ -78,50 +97,223 @@ const SPRING = getComputedStyle(document.documentElement).getPropertyValue('--sp
 // ---------------------------------------------------------------- settings
 
 const SETTINGS_KEY = 'pixelhush:settings';
-const settings = { keepColorProfile: true, keepOrientation: true, suffix: true };
+const settings = { keepColorProfile: true, keepOrientation: true, suffix: true, tools: { ...TOOL_DEFAULTS } };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 } catch {
   /* ignore broken settings */
 }
+settings.tools = normalizeTools(settings.tools || {});
 els.optIcc.checked = settings.keepColorProfile;
 els.optOrientation.checked = settings.keepOrientation;
 els.optSuffix.checked = settings.suffix;
-updateOptionsSummary();
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+
+// Every photo is processed again when an option changes. A newer change cancels the run before it.
+let runId = 0;
+let settingsStamp = 0; // photos processed under older settings are redone when an Undo brings them back
+let runChain = Promise.resolve();
+function reprocessAll() {
+  const run = ++runId;
+  settingsStamp++;
+  runChain = runChain.then(() => reprocessRun(run)).catch(() => {});
+  return runChain;
+}
+
+async function reprocessRun(run) {
+  if (run !== runId) return;
+  const live = items.filter((i) => i.original);
+  for (const [n, item] of live.entries()) {
+    if (live.length > 3 && needsRedraw(settings.tools) && !pendingUndo) capsule.show(`Updating ${n + 1} of ${live.length}`, { progress: n / live.length, sticky: true });
+    if (run !== runId) return;
+    // One damaged file must not stop the others from getting the new setting.
+    try {
+      await processItem(item);
+    } catch (err) {
+      item.error = err?.message || String(err);
+    }
+    if (run !== runId) return;
+    assignNames();
+    if (items.includes(item)) renderItem(item);
+    else item.needsRender = true; // removed meanwhile: drawn again if the removal is undone
+  }
+  updateSummary();
+  // Keeps a pending Undo on screen.
+  if (live.length && !pendingUndo) capsule.show(`Updated ${live.length} ${live.length === 1 ? 'photo' : 'photos'}`, { tone: 'ok' });
+}
+let reprocessTimer = 0;
+const reprocessSoon = (ms = 350) => {
+  clearTimeout(reprocessTimer);
+  reprocessTimer = setTimeout(reprocessAll, ms);
+};
 
 for (const [el, key] of [
   [els.optIcc, 'keepColorProfile'],
   [els.optOrientation, 'keepOrientation'],
   [els.optSuffix, 'suffix'],
 ]) {
-  el.addEventListener('change', async () => {
+  el.addEventListener('change', () => {
     settings[key] = el.checked;
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch {
-      /* storage may be unavailable */
-    }
+    saveSettings();
     updateOptionsSummary();
-    const live = items.filter((i) => i.original);
-    for (const item of live) {
-      // One damaged file must not stop the others from getting the new setting.
-      try {
-        await processItem(item);
-      } catch (err) {
-        item.error = err?.message || String(err);
-      }
-      if (items.includes(item)) renderItem(item);
-      else item.needsRender = true; // removed meanwhile: drawn again if the removal is undone
-    }
-    updateSummary();
-    // Keeps a pending Undo on screen.
-    if (live.length && !pendingUndo) capsule.show(`Updated ${live.length} ${live.length === 1 ? 'photo' : 'photos'}`, { tone: 'ok' });
+    if (key === 'suffix') {
+      assignNames();
+      updateRenamePreview();
+    } else reprocessSoon(0);
   });
 }
 
+// ---------------------------------------------------------------- resize, reduce, rename
+
+const toolInputs = [
+  // [element, key, kind, redraws the pictures?]
+  [els.toolResize, 'resize', 'text', true],
+  [els.toolPercent, 'percent', 'number', true],
+  [els.toolPercentNum, 'percent', 'number', true],
+  [els.toolLongest, 'longest', 'number', true],
+  [els.toolBoxW, 'boxWidth', 'number', true],
+  [els.toolBoxH, 'boxHeight', 'number', true],
+  [els.toolEnlarge, 'enlarge', 'check', true],
+  [els.toolReduce, 'reduce', 'text', true],
+  [els.toolFormat, 'format', 'text', true],
+  [els.toolQuality, 'quality', 'number', true],
+  [els.toolMaxKB, 'maxKB', 'number', true],
+  [els.toolRename, 'rename', 'text', false],
+  [els.toolStart, 'start', 'number', false],
+];
+
+/** Writes the settings into the controls. `skip` is the control being typed in (left alone). */
+function syncTools(skip) {
+  const t = settings.tools;
+  for (const [el, key, kind] of toolInputs) {
+    if (el === skip) continue;
+    if (kind === 'check') el.checked = t[key];
+    else el.value = String(t[key]);
+  }
+  els.toolQualityOut.textContent = `${t.quality}%`;
+  for (const el of [els.toolPercent, els.toolQuality]) {
+    const min = Number(el.min);
+    el.style.setProperty('--fill', `${Math.min(100, Math.max(0, ((Number(el.value) - min) / (Number(el.max) - min)) * 100))}%`);
+  }
+  const state = { resize: t.resize, reduce: t.reduce, rename: /\{n(:\d{1,2})?\}/i.test(t.rename) ? 'counter' : 'plain' };
+  for (const el of els.options.querySelectorAll('[data-show]')) {
+    const [key, values] = el.dataset.show.split(':');
+    el.hidden = !values.split(',').includes(state[key]);
+  }
+  for (const b of els.options.querySelectorAll('[data-longest]')) b.setAttribute('aria-pressed', String(Number(b.dataset.longest) === t.longest));
+  for (const b of els.options.querySelectorAll('[data-maxkb]')) b.setAttribute('aria-pressed', String(Number(b.dataset.maxkb) === t.maxKB));
+
+  let note = '';
+  if (needsRedraw(t)) {
+    note = 'These photos are drawn and saved again, so they are no longer byte-for-byte copies. Hidden data is still removed.';
+    if (t.format === 'png' && t.reduce === 'quality') note += ' PNG has no quality setting; pick JPEG or WebP for smaller files.';
+  }
+  els.toolNote.textContent = note;
+  els.toolNote.hidden = !note;
+  els.toolReset.hidden = !needsRedraw(t) && !t.rename.trim();
+  updateOptionsSummary();
+  updateRenamePreview();
+}
+
+function setTools(patch, { redraw = true, skip = null, delay = 350 } = {}) {
+  settings.tools = normalizeTools({ ...settings.tools, ...patch });
+  saveSettings();
+  syncTools(skip);
+  if (redraw) reprocessSoon(delay);
+  else assignNames();
+}
+
+for (const [el, key, kind, redraw] of toolInputs) {
+  const read = () => (kind === 'check' ? el.checked : el.value);
+  const typing = el.type === 'number' || el.type === 'text';
+  // While typing, the field keeps what was typed (a half-typed number must not be "corrected").
+  el.addEventListener(typing || el.type === 'range' ? 'input' : 'change', () => {
+    if (el.type === 'number' && el.value.trim() === '') return;
+    setTools({ [key]: read() }, { redraw, skip: typing ? el : null, delay: typing ? 600 : el.type === 'range' ? 250 : 0 });
+  });
+  if (typing) el.addEventListener('blur', () => syncTools());
+}
+
+els.options.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.longest) setTools({ longest: b.dataset.longest }, { delay: 0 });
+  else if (b.dataset.maxkb) setTools({ maxKB: b.dataset.maxkb }, { delay: 0 });
+  else if (b.dataset.token) {
+    const input = els.toolRename;
+    const at = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? at;
+    const value = (input.value.slice(0, at) + b.dataset.token + input.value.slice(end)).slice(0, 120);
+    setTools({ rename: value }, { redraw: false });
+    input.focus();
+    const caret = Math.min(value.length, at + b.dataset.token.length);
+    input.setSelectionRange(caret, caret);
+  } else if (b === els.toolReset) {
+    const hadRedraw = needsRedraw(settings.tools);
+    setTools({ ...TOOL_DEFAULTS }, { redraw: hadRedraw, delay: 0 });
+    haptic?.();
+  }
+});
+
+function updateRenamePreview() {
+  const t = settings.tools;
+  const sample = items.filter((i) => i.outExt)[0];
+  const count = Math.max(items.length, 1);
+  const source = sample ? { name: sample.name, ext: sample.outExt, width: sample.width, height: sample.height } : { name: 'IMG_2041.jpg', ext: '.jpg', width: 4032, height: 3024 };
+  const list = Array.from({ length: count }, () => source);
+  const name = safeName(planNames(list, { rename: t.rename, start: t.start, suffix: settings.suffix })[0]);
+  const el = els.renamePreview;
+  el.replaceChildren();
+  if (!t.rename.trim()) {
+    el.append(`Names stay as they are${settings.suffix ? ', with “-clean” added' : ''}.`);
+    return;
+  }
+  const from = document.createElement('span');
+  from.className = 'subtle';
+  from.textContent = `${source.name} → `;
+  const to = document.createElement('b');
+  to.textContent = name;
+  el.append(from, to);
+  if (!patternIsUnique(t.rename) && count > 1) {
+    const hint = document.createElement('span');
+    hint.className = 'subtle';
+    hint.textContent = ' · add {n} to number them; for now copies get (2), (3)…';
+    el.append(hint);
+  }
+}
+
+/** Gives every photo its final file name. Order on screen is the order of the numbers. */
+function assignNames() {
+  const ready = items.filter((i) => i.outExt && !i.error);
+  const t = settings.tools;
+  const names = uniqueNames(
+    planNames(
+      ready.map((i) => ({ name: i.name, ext: i.outExt, width: i.width, height: i.height })),
+      { rename: t.rename, start: t.start, suffix: settings.suffix },
+    ).map(safeName),
+  );
+  ready.forEach((item, n) => {
+    item.outName = names[n];
+    const el = item.li?.querySelector('.photo-saveas');
+    if (!el) return;
+    const changed = Boolean(t.rename.trim());
+    el.hidden = !changed;
+    el.textContent = changed ? `Saves as ${item.outName}` : '';
+  });
+  updateRenamePreview();
+}
+
 function updateOptionsSummary() {
-  const kept = [settings.keepColorProfile && 'colors', settings.keepOrientation && 'rotation'].filter(Boolean);
-  els.optionsSummary.textContent = kept.length ? `Keeping ${kept.join(' & ')}` : 'Removing everything';
+  const tools = describeTools(settings.tools);
+  els.optionsSummary.textContent = tools || 'Resize, reduce size, rename';
+  els.options.classList.toggle('active', Boolean(tools));
 }
 
 // ---------------------------------------------------------------- state
@@ -242,6 +434,7 @@ async function addFiles(fileList) {
       item.needsRender = true; // drawn if the removal is undone
       continue;
     }
+    assignNames();
     renderItem(item);
     updateSummary();
   }
@@ -256,62 +449,167 @@ async function addFiles(fileList) {
 
 // ---------------------------------------------------------------- processing
 
-async function processItem(item) {
+// One photo is never processed twice at the same time (a new option can arrive mid-way).
+function processItem(item) {
+  const next = (item.processing || Promise.resolve()).catch(() => {}).then(() => processNow(item));
+  item.processing = next;
+  return next;
+}
+
+async function processNow(item) {
   item.error = null;
+  item.note = '';
   if (!item.original.length) throw new Error('This file is empty.');
   const report = analyze(item.original);
   item.report = report;
   const opts = { keepColorProfile: settings.keepColorProfile, keepOrientation: settings.keepOrientation };
+  const tools = settings.tools;
+  const lossless = LOSSLESS_FORMATS.has(report.format);
 
-  if (LOSSLESS_FORMATS.has(report.format)) {
+  if (lossless && !needsRedraw(tools)) {
     item.output = scrub(item.original, opts);
     item.mode = 'lossless';
     item.outType = MIME[report.format];
-    item.outName = outputName(item.name, EXT[report.format]);
+    item.outExt = EXT[report.format];
+    item.resized = false;
+    // Width and height arrive when the preview has loaded (see createCard).
   } else {
-    const toJpeg = report.format === 'heic' || report.format === 'avif' || /hei[cf]|avif/i.test(item.type);
-    const blob = new Blob([item.original], { type: item.type || 'application/octet-stream' });
-    item.output = await reencode(blob, toJpeg ? 'image/jpeg' : 'image/png', report.format);
-    item.mode = 'converted';
-    item.outType = toJpeg ? 'image/jpeg' : 'image/png';
-    item.outName = outputName(item.name, toJpeg ? '.jpg' : '.png');
+    const heif = report.format === 'heic' || report.format === 'avif' || /hei[cf]|avif/i.test(item.type);
+    const source = lossless ? report.format : heif ? 'heic' : report.format;
+    // Formats the browser had to decode for us (TIFF, BMP, …) may be see-through, so they become PNG.
+    let format = needsRedraw(tools) ? outputFormat(source, tools, { hasAlpha: true }) : heif ? 'jpeg' : 'png';
+    const blob = new Blob([item.original], { type: item.type || MIME[report.format] || 'application/octet-stream' });
+    const bitmap = await decode(blob, report.format);
+    try {
+      item.srcWidth = bitmap.width;
+      item.srcHeight = bitmap.height;
+      const size = targetSize(bitmap.width, bitmap.height, tools);
+      let quality = needsRedraw(tools) ? encodeQuality(tools) : 0.92;
+      const canvases = new Map();
+      const encode = async (q, scale) => {
+        const w = Math.max(1, Math.round(size.width * scale));
+        const h = Math.max(1, Math.round(size.height * scale));
+        const key = `${w}x${h}`;
+        if (!canvases.has(key)) {
+          canvases.clear(); // one at a time: big canvases are heavy
+          canvases.set(key, draw(bitmap, w, h, format === 'jpeg'));
+        }
+        const out = await toBytes(canvases.get(key), MIME[format], q);
+        item.width = w;
+        item.height = h;
+        return out;
+      };
+      // Not every browser can save WebP: it hands back a PNG instead. Use JPEG there.
+      let first = await encode(quality, 1);
+      if (format === 'webp' && !isWebp(first)) {
+        format = 'jpeg';
+        item.note = 'This browser cannot save WebP, so the photo was saved as JPEG.';
+        canvases.clear();
+        first = await encode(quality, 1);
+      }
+      if (tools.reduce === 'limit') {
+        const maxBytes = tools.maxKB * 1024;
+        const limitText = tools.maxKB >= 1024 ? formatBytes(maxBytes) : `${tools.maxKB} KB`;
+        let reused = false;
+        const fit = await fitToBytes(
+          (q, scale) => {
+            if (!reused && q === quality && scale === 1) {
+              reused = true;
+              return first;
+            }
+            return encode(q, scale);
+          },
+          maxBytes,
+          { lossy: isLossy(format), quality, minQuality: 0.45 },
+        );
+        item.output = fit.bytes;
+        item.width = Math.max(1, Math.round(size.width * fit.scale));
+        item.height = Math.max(1, Math.round(size.height * fit.scale));
+        quality = fit.quality;
+        if (!fit.fits) item.note = `Could not get under ${limitText}; this is the smallest version.`;
+        else if (fit.scale < 1) item.note = `Made smaller to fit under ${limitText}.`;
+      } else {
+        item.output = first;
+        item.width = size.width;
+        item.height = size.height;
+      }
+      item.quality = isLossy(format) ? Math.round(quality * 100) : null;
+    } finally {
+      bitmap.close?.();
+    }
+    item.mode = needsRedraw(tools) ? 'redrawn' : 'converted';
+    if (report.format === 'gif' && !item.note) item.note = 'A moving GIF becomes a still picture when it is redrawn.';
+    item.resized = item.width !== item.srcWidth || item.height !== item.srcHeight;
+    item.outType = MIME[format];
+    item.outExt = EXT[format];
+    item.outFormat = format;
+    // Reducing must never make a file bigger: when nothing else changed, the untouched copy wins.
+    if (lossless && item.mode === 'redrawn' && !item.resized && format === report.format) {
+      const plain = scrub(item.original, opts);
+      const fits = tools.reduce !== 'limit' || plain.length <= tools.maxKB * 1024 || plain.length <= item.output.length;
+      if (plain.length <= item.output.length && fits) {
+        item.output = plain;
+        item.mode = 'lossless';
+        item.note = '';
+      }
+    }
   }
+  item.stamp = settingsStamp;
   item.after = analyze(item.output);
   item.verified = item.after.findings.length === 0;
   item.removed = item.verified ? report.findings.length : Math.max(0, report.findings.length - item.after.findings.length);
 }
 
-async function reencode(blob, type, format) {
-  let bitmap;
+const isWebp = (b) => b.length > 12 && b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
+
+async function decode(blob, format) {
   try {
-    bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+    return await createImageBitmap(blob, { imageOrientation: 'from-image' });
   } catch {
     if (format === 'heic') {
       throw new Error('This browser cannot open HEIC photos. Try Safari, or share the photo as JPEG from your phone first.');
     }
     throw new Error('This browser cannot open this image type.');
   }
-  const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  const ctx = canvas.getContext('2d');
-  if (type === 'image/jpeg') {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close?.();
-  const out = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.92));
-  if (!out) throw new Error('This image is too large for your browser to convert.');
-  return new Uint8Array(await out.arrayBuffer());
 }
 
-function outputName(name, ext) {
-  const dot = name.lastIndexOf('.');
-  const base = dot > 0 ? name.slice(0, dot) : name;
-  const keepExt = dot > 0 && ext && name.slice(dot).toLowerCase().replace('jpeg', 'jpg') === ext;
-  const finalExt = keepExt ? name.slice(dot) : ext;
-  return `${base}${settings.suffix ? '-clean' : ''}${finalExt}`;
+/** Draws the picture at the wanted size. Big reductions go in halving steps, which keeps them sharp. */
+function draw(bitmap, width, height, opaque) {
+  let src = bitmap;
+  let sw = bitmap.width;
+  let sh = bitmap.height;
+  while (sw / 2 >= width * 1.5 && sh / 2 >= height * 1.5) {
+    const half = document.createElement('canvas');
+    half.width = Math.max(1, Math.round(sw / 2));
+    half.height = Math.max(1, Math.round(sh / 2));
+    const hctx = half.getContext('2d');
+    hctx.imageSmoothingQuality = 'high';
+    hctx.drawImage(src, 0, 0, half.width, half.height);
+    if (src !== bitmap) src.width = src.height = 0; // free the step before
+    src = half;
+    sw = half.width;
+    sh = half.height;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('This image is too large for your browser to convert.');
+  if (opaque) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, width, height);
+  if (src !== bitmap) src.width = src.height = 0;
+  return canvas;
+}
+
+async function toBytes(canvas, type, quality) {
+  const out = await new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+  if (!out) throw new Error('This image is too large for your browser to convert.');
+  return new Uint8Array(await out.arrayBuffer());
 }
 
 // ---------------------------------------------------------------- cards
@@ -331,7 +629,15 @@ function createCard(item) {
   stage.setAttribute('aria-pressed', 'false');
   stage.classList.add('waiting');
   bindHold(item, stage);
-  q('.stage-img').addEventListener('load', (e) => fitStage(stage, e.currentTarget));
+  q('.stage-img').addEventListener('load', (e) => {
+    fitStage(stage, e.currentTarget);
+    const img = e.currentTarget;
+    if (item.mode === 'lossless' && img.naturalWidth && item.width !== img.naturalWidth) {
+      item.width = item.srcWidth = img.naturalWidth;
+      item.height = item.srcHeight = img.naturalHeight;
+      if (/\{[wh]\}/i.test(settings.tools.rename)) assignNames();
+    }
+  });
   return li;
 }
 
@@ -398,7 +704,15 @@ function renderItem(item) {
   const findings = item.report.findings;
   const format = (item.report.format || 'image').toUpperCase();
   const sizes = `${formatBytes(item.original.length)} → ${formatBytes(item.output.length)}`;
-  if (item.mode === 'converted') {
+  if (item.mode === 'redrawn') {
+    const outFmt = { jpeg: 'JPEG', webp: 'WebP', png: 'PNG' }[item.outFormat];
+    const saved = Math.round((1 - item.output.length / item.original.length) * 100);
+    const label = item.resized ? 'Resized' : outFmt !== format && settings.tools.format !== 'keep' ? 'Converted' : 'Reduced';
+    setStatus(li, findings.length && item.verified ? `${label} · ${findings.length} removed` : label, item.verified ? 'ok' : 'warn');
+    const dims = item.resized ? `${item.srcWidth}×${item.srcHeight} → ${item.width}×${item.height}` : `${item.width}×${item.height}`;
+    const change = saved > 0 ? `${saved}% smaller` : saved < 0 ? `${-saved}% larger` : 'same size';
+    meta.textContent = `${format}${outFmt !== format ? ` → ${outFmt}` : ''} · ${dims} · ${sizes} (${change})${item.quality ? ` · quality ${item.quality}` : ''}${item.note ? ` · ${item.note}` : ''}`;
+  } else if (item.mode === 'converted') {
     setStatus(li, 'Converted', item.verified ? 'ok' : 'warn');
     meta.textContent = `${format} · ${sizes} · saved as a new ${item.outType === 'image/jpeg' ? 'JPEG' : 'PNG'} without hidden data`;
   } else if (!item.verified) {
@@ -421,13 +735,13 @@ function renderItem(item) {
     const none = document.createElement('li');
     none.className = 'finding none';
     none.textContent =
-      item.mode === 'converted' ? 'No readable hidden data found, but the file was re-saved to be safe.' : 'This file had no location, device or personal data in it.';
+      item.mode !== 'lossless' ? 'No readable hidden data found, and the file was saved again without any.' : 'This file had no location, device or personal data in it.';
     findingsEl.append(none);
   }
 
   const kept = [];
-  if (item.report.hasIcc && settings.keepColorProfile) kept.push('color profile');
-  if (item.report.orientation !== 1 && settings.keepOrientation) kept.push('rotation flag');
+  if (item.mode === 'lossless' && item.report.hasIcc && settings.keepColorProfile) kept.push('color profile');
+  if (item.mode === 'lossless' && item.report.orientation !== 1 && settings.keepOrientation) kept.push('rotation flag');
   for (const b of item.report.blocks) {
     const row = document.createElement('li');
     row.textContent = `Removed: ${b.name} (${formatBytes(b.size)})`;
@@ -445,7 +759,7 @@ function renderItem(item) {
   }
   if (!blocksEl.children.length) {
     const row = document.createElement('li');
-    row.textContent = item.mode === 'converted' ? 'The picture was decoded and saved again, which drops all metadata.' : 'No metadata blocks were found.';
+    row.textContent = item.mode !== 'lossless' ? 'The picture was decoded and saved again, which drops all metadata.' : 'No metadata blocks were found.';
     blocksEl.append(row);
   }
   q('.tech').hidden = false;
@@ -790,6 +1104,7 @@ addEventListener('resize', () => {
 // ---------------------------------------------------------------- summary and action bar
 
 function updateSummary() {
+  assignNames();
   const done = items.filter((i) => i.output && !i.error);
   const failed = items.filter((i) => i.error).length;
   const pending = items.length - done.length - failed;
@@ -943,6 +1258,7 @@ function removeItems(list) {
     document.body.classList.add('has-photos');
     showBar();
     updateSummary();
+    if (removed.some(({ item }) => item.original && item.stamp !== settingsStamp)) reprocessSoon(0);
     const a = document.activeElement;
     if (!a || a === document.body || a.closest('.capsule')) removed[0].item.li.querySelector('.stage').focus();
   };
@@ -962,3 +1278,5 @@ els.clear.addEventListener('click', () => {
   els.choose.focus({ preventScroll: true });
   scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
 });
+
+syncTools();

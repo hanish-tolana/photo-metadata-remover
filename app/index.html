@@ -7,10 +7,10 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>Pixel Hush: remove hidden location and camera data from photos</title>
+    <title>Pixel Hush: remove hidden photo data, resize, shrink and rename, offline</title>
     <meta
       name="description"
-      content="See and remove the hidden data in your photos (GPS location, phone model, serial numbers, names, dates) before you share them. Free, open source, and nothing is uploaded."
+      content="See and remove the hidden data in your photos (GPS location, phone model, serial numbers, names, dates) before you share them. Also resize, shrink and bulk rename photos. Free, open source, and nothing is uploaded."
     />
     <meta name="theme-color" content="#0b0a14" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#eef0f6" media="(prefers-color-scheme: light)" />
@@ -59,12 +59,12 @@
             <h2 id="lens-title" class="lens-title"><span class="idle-text">Drop photos here</span><span class="drag-text">Release to scan</span></h2>
             <p class="lens-sub muted">or</p>
             <button type="button" id="choose" class="btn primary lg">Choose photos</button>
-            <p id="lens-hint" class="lens-hint subtle small">JPEG, PNG, WebP and GIF are cleaned with zero quality loss. Paste works too.</p>
+            <p id="lens-hint" class="lens-hint subtle small">JPEG, PNG, WebP and GIF are cleaned with zero quality loss. Open Tools to resize, shrink or rename them too.</p>
           </section>
 
           <details class="options glass" id="options">
             <summary>
-              <span class="options-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>Options</span>
+              <span class="options-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>Tools</span>
               <span class="subtle small options-summary" id="options-summary"></span>
             </summary>
             <div class="options-body">
@@ -83,6 +83,99 @@
                 <span class="switch-ui"></span>
                 <span><span class="opt-name">Add “-clean” to file names</span><span class="opt-desc">Keeps originals and copies apart.</span></span>
               </label>
+
+              <fieldset class="tool" id="tool-resize-group">
+                <legend class="tool-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7" /></svg>Resize</legend>
+                <label class="field">
+                  <span class="visually-hidden">How to resize</span>
+                  <select id="tool-resize">
+                    <option value="none">Keep the original size</option>
+                    <option value="percent">Scale by percent</option>
+                    <option value="longest">Set the longest side</option>
+                    <option value="box">Fit inside a width and height</option>
+                  </select>
+                </label>
+                <div class="tool-row" data-show="resize:percent" hidden>
+                  <label class="slider"><span class="visually-hidden">Scale in percent</span><input type="range" id="tool-percent" min="5" max="200" step="5" /></label>
+                  <label class="num"><span class="visually-hidden">Scale in percent, exact</span><input type="number" id="tool-percent-num" min="1" max="400" inputmode="numeric" /><span class="unit">%</span></label>
+                </div>
+                <div class="tool-row" data-show="resize:longest" hidden>
+                  <label class="num wide"><span class="lbl">Longest side</span><input type="number" id="tool-longest" min="16" max="16384" inputmode="numeric" /><span class="unit">px</span></label>
+                  <div class="presets" role="group" aria-label="Common sizes">
+                    <button type="button" class="chip tap" data-longest="1080">1080</button>
+                    <button type="button" class="chip tap" data-longest="1920">1920</button>
+                    <button type="button" class="chip tap" data-longest="2560">2560</button>
+                    <button type="button" class="chip tap" data-longest="3840">4K</button>
+                  </div>
+                </div>
+                <div class="tool-row" data-show="resize:box" hidden>
+                  <label class="num"><span class="lbl">Width</span><input type="number" id="tool-box-w" min="16" max="16384" inputmode="numeric" /><span class="unit">px</span></label>
+                  <span class="times" aria-hidden="true">×</span>
+                  <label class="num"><span class="lbl">Height</span><input type="number" id="tool-box-h" min="16" max="16384" inputmode="numeric" /><span class="unit">px</span></label>
+                </div>
+                <label class="switch" data-show="resize:longest,box" hidden>
+                  <input type="checkbox" role="switch" id="tool-enlarge" />
+                  <span class="switch-ui"></span>
+                  <span><span class="opt-name">Enlarge small photos too</span><span class="opt-desc">Off: photos already smaller are left as they are.</span></span>
+                </label>
+              </fieldset>
+
+              <fieldset class="tool">
+                <legend class="tool-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10m0 0l-3.5-3.5M12 13l3.5-3.5" /><rect x="4" y="16" width="16" height="5" rx="2" /></svg>Reduce file size</legend>
+                <div class="tool-row two">
+                  <label class="field">
+                    <span>Reduce</span>
+                    <select id="tool-reduce">
+                      <option value="off">Off</option>
+                      <option value="quality">By quality</option>
+                      <option value="limit">Under a size limit</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Save as</span>
+                    <select id="tool-format">
+                      <option value="keep">Same format</option>
+                      <option value="jpeg">JPEG</option>
+                      <option value="webp">WebP (smallest)</option>
+                      <option value="png">PNG</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="tool-row" data-show="reduce:quality" hidden>
+                  <label class="slider"><span class="visually-hidden">Quality</span><input type="range" id="tool-quality" min="20" max="100" step="1" /></label>
+                  <output class="slider-value" id="tool-quality-out" for="tool-quality"></output>
+                </div>
+                <div class="tool-row" data-show="reduce:limit" hidden>
+                  <label class="num wide"><span class="lbl">Each file under</span><input type="number" id="tool-maxkb" min="5" max="100000" inputmode="numeric" /><span class="unit">KB</span></label>
+                  <div class="presets" role="group" aria-label="Common limits">
+                    <button type="button" class="chip tap" data-maxkb="100">100 KB</button>
+                    <button type="button" class="chip tap" data-maxkb="500">500 KB</button>
+                    <button type="button" class="chip tap" data-maxkb="1024">1 MB</button>
+                    <button type="button" class="chip tap" data-maxkb="2048">2 MB</button>
+                  </div>
+                </div>
+                <p class="tool-note subtle small" id="tool-note" hidden></p>
+              </fieldset>
+
+              <fieldset class="tool">
+                <legend class="tool-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>Rename all</legend>
+                <div class="tool-row">
+                  <label class="field grow">
+                    <span class="visually-hidden">New name for every photo</span>
+                    <input type="text" id="tool-rename" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Keep original names, or type e.g. trip-{n}" />
+                  </label>
+                  <label class="num start" data-show="rename:counter" hidden><span class="lbl">Start at</span><input type="number" id="tool-start" min="0" max="999999" inputmode="numeric" /></label>
+                </div>
+                <div class="presets" role="group" aria-label="Insert into the name">
+                  <button type="button" class="chip tap" data-token="{name}" title="The original name">{name}</button>
+                  <button type="button" class="chip tap" data-token="{n}" title="A running number: 01, 02, 03">{n}</button>
+                  <button type="button" class="chip tap" data-token="{date}" title="Today's date">{date}</button>
+                  <button type="button" class="chip tap" data-token="{w}x{h}" title="Width and height in pixels">{w}x{h}</button>
+                </div>
+                <p class="rename-preview small" id="rename-preview" aria-live="polite"></p>
+              </fieldset>
+
+              <button type="button" class="btn plain sm tool-reset" id="tool-reset" hidden>Reset resize, reduce and rename</button>
             </div>
           </details>
         </div>
@@ -163,7 +256,17 @@
             <p>
               Not for JPEG, PNG, WebP and GIF. Pixel Hush cuts out the hidden data blocks and copies the picture itself byte
               for byte, so the image is identical. Other formats such as HEIC or AVIF are re-saved as a high-quality JPEG,
-              and the app tells you when that happens.
+              and the app tells you when that happens. If you turn on Resize or Reduce file size under Tools, the photo is
+              drawn and saved again at the size and quality you chose.
+            </p>
+          </details>
+          <details class="glass" data-reveal>
+            <summary>Can it resize, shrink or rename photos too?</summary>
+            <p>
+              Yes, all at once and still offline. Open Tools to scale photos by percent, set the longest side or fit them
+              inside a width and height. Reduce file size lowers the quality or keeps every file under a limit such as
+              500 KB, and can save as JPEG, WebP or PNG. Rename all gives a whole batch new names with a running number,
+              today's date or the picture size, for example <code>trip-{n}</code> becomes trip-01.jpg, trip-02.jpg.
             </p>
           </details>
           <details class="glass" data-reveal>
@@ -185,7 +288,7 @@
             <summary>Why keep the color profile and rotation?</summary>
             <p>
               The color profile makes colors look right on other screens, and the rotation flag keeps sideways shots
-              upright. Neither contains personal information. You can turn both off under Options.
+              upright. Neither contains personal information. You can turn both off under Tools.
             </p>
           </details>
         </div>
@@ -243,6 +346,7 @@
             <h3 class="photo-name"></h3>
             <span class="status chip"></span>
           </div>
+          <p class="photo-saveas small" hidden></p>
           <p class="photo-meta muted small"></p>
           <details class="findings-wrap">
             <summary><span class="findings-title">Hidden data found</span><span class="findings-count chip"></span></summary>
