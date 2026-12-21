@@ -127,8 +127,6 @@ npm run dist       # build an installer into dist/
 ```
 
 To regenerate the test images: `python test/fixtures/make_fixtures.py` (needs Pillow).
-To re-render the explainer video, see [media/README.md](media/README.md).
-
 ## Contributing
 
 Bug reports and pull requests are welcome. If a photo isn't cleaned properly, please open an issue and describe
