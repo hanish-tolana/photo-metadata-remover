@@ -110,23 +110,6 @@ It is plain JavaScript with no dependencies. The same code runs on the website a
 over the photo and where they go (always inside the picture, never overlapping), and `app/glass.css` with
 `app/fx.js` is the glass design system the interface is built on.
 
-## Run it yourself
-
-```bash
-# web app: any static file server works
-python -m http.server 8080 -d app
-# then open http://localhost:8080
-
-# tests (Node.js 22+)
-npm test
-
-# desktop app
-npm install
-npm start          # run
-npm run dist       # build an installer into dist/
-```
-
-To regenerate the test images: `python test/fixtures/make_fixtures.py` (needs Pillow).
 ## Contributing
 
 Bug reports and pull requests are welcome. If a photo isn't cleaned properly, please open an issue and describe
