@@ -1,7 +1,7 @@
 {
   "name": "pixelhush",
   "productName": "Pixel Hush",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "See and remove the hidden data in your photos (GPS location, device, serial numbers, dates) before you share them. Resize, shrink and bulk rename too. Nothing is uploaded.",
   "type": "module",
   "main": "desktop/main.cjs",
@@ -13,6 +13,14 @@
     "url": "https://github.com/hanish-tolana/pixelhush.git"
   },
   "keywords": [
+    "exif-remover",
+    "metadata-remover",
+    "remove-gps",
+    "image-resizer",
+    "image-compressor",
+    "bulk-rename",
+    "photo-privacy",
+    "webp-converter",
     "exif",
     "metadata",
     "privacy",
@@ -21,7 +29,6 @@
     "remove-exif",
     "resize",
     "compress",
-    "bulk-rename",
     "offline"
   ],
   "scripts": {

@@ -1,6 +1,6 @@
 # Explainer video
 
-`explainer.html` is the 35-second explainer as a web page: `explainer.js` draws every frame for a given time, and
+`explainer.html` is the 43-second explainer as a web page: `explainer.js` draws every frame for a given time, and
 `render.mjs` turns it into a video, frame by frame, with a headless browser and ffmpeg. It uses the app's own
 `glass.css`, `styles.css` and fonts, so the video always matches the app. Captions only, no voice.
 
@@ -37,3 +37,8 @@ All values come from the sample photo `test/fixtures/photo.jpg`: 12 hidden items
 the name Jane Example, the camera TestCam X100, the date Jun 1, 14:22, a hidden comment and 1000 bytes of data after
 the image), a file that goes from 3.8 KB to 2.0 KB, and picture data that stays byte-for-byte identical (checked by
 `test/scrub.test.js`).
+
+The resize, reduce and rename scene (24 to 32 seconds) is an example batch: its numbers (4032 × 3024 to 1600 × 1200,
+3.4 MB to 412 KB, `trip-{n}`) show what the tools do and are not measured from the sample photo. The README preview
+GIF joins two parts of the video (4.2 to 11.4 s and 24.5 to 32.1 s); `render.mjs --gif` makes a single stretch, so
+that GIF is cut with ffmpeg's `select` filter afterwards.

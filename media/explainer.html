@@ -66,7 +66,35 @@
         </div>
       </div>
 
-      <!-- Scene 5: nothing is uploaded -->
+      <!-- Scene 5: resize, reduce, rename -->
+      <div class="layer tools" id="tools">
+        <div class="tool-card glass" id="tool-1">
+          <p class="eyebrow">Resize</p>
+          <div class="rz-frame">
+            <div class="rz-ghost"></div>
+            <div class="rz-photo" id="rz-photo"><div class="photo-art" id="art3"></div></div>
+          </div>
+          <div class="tool-read"><b class="mono" id="rz-dims">4032 × 3024</b><span class="muted" id="rz-note">original</span></div>
+        </div>
+        <div class="tool-card glass" id="tool-2">
+          <p class="eyebrow">Reduce file size</p>
+          <div class="sz-big"><b id="sz-num">3.4</b><span id="sz-unit">MB</span></div>
+          <div class="sz-track"><div class="sz-fill" id="sz-fill"></div></div>
+          <div class="sz-slider"><div class="sz-line"><div class="sz-line-fill" id="sz-line-fill"></div></div><div class="sz-thumb" id="sz-thumb"></div></div>
+          <div class="tool-read"><span class="muted">Quality</span><b class="mono" id="sz-q">100%</b><span class="sz-chip" id="sz-chip">88% smaller</span></div>
+        </div>
+        <div class="tool-card glass" id="tool-3">
+          <p class="eyebrow">Rename all</p>
+          <div class="rn-pattern liquid tinted pill" id="rn-pattern"><span class="muted">Pattern</span><b class="mono">trip-{n}</b></div>
+          <div class="rn-rows">
+            <div class="rn-row"><span class="rn-old mono" id="rn-old-1">IMG_2041.jpg</span><span class="rn-new mono" id="rn-new-1">trip-01.jpg</span></div>
+            <div class="rn-row"><span class="rn-old mono" id="rn-old-2">IMG_2042.jpg</span><span class="rn-new mono" id="rn-new-2">trip-02.jpg</span></div>
+            <div class="rn-row"><span class="rn-old mono" id="rn-old-3">IMG_2057.jpg</span><span class="rn-new mono" id="rn-new-3">trip-03.jpg</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scene 6: nothing is uploaded -->
       <div class="layer offline" id="offline">
         <div class="device glass" id="device">
           <p class="eyebrow">Your device</p>
@@ -94,7 +122,7 @@
         </div>
       </div>
 
-      <!-- Scene 6: end card -->
+      <!-- Scene 7: end card -->
       <div class="layer end" id="end">
         <img class="end-icon" id="end-icon" src="../app/icons/icon-512.png" alt="" />
         <h1 class="end-title" id="end-title">Pixel Hush</h1>

@@ -2,7 +2,7 @@
   <img src="app/icons/icon-192.png" width="96" height="96" alt="">
 </p>
 
-<h1 align="center">Pixel Hush</h1>
+<h1 align="center">Pixel Hush: EXIF remover, image resizer, compressor and bulk renamer</h1>
 
 <p align="center">
   See and remove the hidden data in your photos before you share them.<br>
@@ -20,7 +20,7 @@
 
 <p align="center">
 
-[![Watch the 35-second explainer](docs/preview.gif)](https://hanish-tolana.github.io/pixelhush/media/explainer.mp4)
+[![Watch the 43-second explainer](docs/preview.gif)](https://hanish-tolana.github.io/pixelhush/media/explainer.mp4)
 
 </p>
 

@@ -1,11 +1,11 @@
-/* Pixel Hush explainer scene: 35 s, 1920x1080, captions only.
+/* Pixel Hush explainer scene: 43 s, 1920x1080, captions only.
    render(t) sets every element for time t, so the same t always gives the same frame.
    All values shown come from the real sample photo in test/fixtures/photo.jpg:
    12 hidden items, 3.8 KB -> 2.0 KB, picture data byte-for-byte identical (see test/scrub.test.js). */
 (function () {
   'use strict';
 
-  window.SCENE = { width: 1920, height: 1080, duration: 35, fps: 30 };
+  window.SCENE = { width: 1920, height: 1080, duration: 43, fps: 30 };
   const OWNER = new URLSearchParams(location.search).get('owner') || 'hanish-tolana';
 
   const $ = (id) => document.getElementById(id);
@@ -250,6 +250,7 @@
   // ---------------------------------------------------------------- build
   $('art').innerHTML = art(11);
   $('art2').innerHTML = art(11);
+  $('art3').innerHTML = art(11);
   $('map-svg').innerHTML = mapArt();
   $('end-url').textContent = `${OWNER}.github.io/pixelhush`;
 
@@ -288,7 +289,9 @@
     ['…and removes them.', 12.0, 15.55],
     ['Hold the photo to see what was removed.', 15.8, 19.75],
     ['The picture stays identical.', 20.0, 23.55],
-    ['Nothing is uploaded. Works offline.', 24.4, 28.85],
+    ['Resize and shrink a whole batch.', 24.5, 28.3],
+    ['Rename them all in one go.', 28.55, 32.0],
+    ['Nothing is uploaded. Works offline.', 32.4, 36.85],
   ];
 
   let lensPlain = [];
@@ -487,26 +490,73 @@
     const glow = t > 20.6 ? Math.max(0, 1 - Math.abs(t - 21.6) / 1.2) : 0;
     rowPix.style.boxShadow = `0 0 0 ${R(2 * glow)}px rgb(48 209 88 / 70%), 0 0 ${R(30 * glow)}px rgb(48 209 88 / ${(0.45 * glow).toFixed(2)})`;
 
-    // --- scene 5: offline
+    // --- scene 5: resize, reduce, rename (an example batch; the numbers are illustrative)
+    const TOOLS_AT = 24.2;
+    const TOOLS_LEN = 8;
+    const s = t - TOOLS_AT;
+    const tl = $('tools');
+    tl.style.opacity = (easeOut(prog(s, 0, 0.6)) * (1 - prog(s, TOOLS_LEN - 0.25, TOOLS_LEN + 0.15))).toFixed(3);
+    tl.style.visibility = s > -0.1 && s < TOOLS_LEN + 0.2 ? 'visible' : 'hidden';
+    ['tool-1', 'tool-2', 'tool-3'].forEach((id, i) => {
+      const p = prog(s, 0.1 + i * 0.18, 0.9 + i * 0.18);
+      const el = $(id);
+      el.style.opacity = clamp(p * 2.5).toFixed(3);
+      el.style.transform = `translateY(${R((1 - spring(p)) * 40)}px)`;
+    });
+    // Resize: the photo shrinks inside the outline of its old size.
+    const rz = easeInOut(prog(s, 1.3, 2.7));
+    const scale = 1 - 0.603 * rz; // 4032 -> 1600
+    $('rz-photo').style.transform = `scale(${scale.toFixed(4)})`;
+    $('rz-photo').style.borderRadius = `${R(24 / scale)}px`;
+    $('rz-dims').textContent = `${R(4032 - (4032 - 1600) * rz)} × ${R(3024 - (3024 - 1200) * rz)}`;
+    $('rz-note').textContent = rz >= 1 ? 'longest side 1600' : rz > 0 ? 'resizing…' : 'original';
+    // Reduce: the size counts down while the quality slider moves.
+    const sz = easeInOut(prog(s, 2.3, 3.9));
+    const kb = 3400 - (3400 - 412) * sz;
+    $('sz-num').textContent = kb >= 1000 ? (kb / 1000).toFixed(1) : String(R(kb));
+    $('sz-unit').textContent = kb >= 1000 ? 'MB' : 'KB';
+    $('sz-fill').style.width = `${(100 - 87.9 * sz).toFixed(2)}%`;
+    const q = 100 - 20 * sz;
+    $('sz-thumb').style.left = `${q.toFixed(2)}%`;
+    $('sz-line-fill').style.width = `${q.toFixed(2)}%`;
+    $('sz-q').textContent = `${R(q)}%`;
+    const chip = prog(s, 3.9, 4.5);
+    $('sz-chip').style.opacity = clamp(chip * 3).toFixed(3);
+    $('sz-chip').style.transform = `scale(${(0.7 + 0.3 * spring(chip)).toFixed(3)})`;
+    // Rename: each old name slides out, the new one slides in.
+    const pat = prog(s, 4.3, 4.9);
+    $('rn-pattern').style.boxShadow = `0 0 0 ${R(3 * Math.sin(Math.PI * pat))}px rgb(143 125 255 / 80%)`;
+    [1, 2, 3].forEach((n) => {
+      const p = easeInOut(prog(s, 4.6 + n * 0.35, 5.2 + n * 0.35));
+      const o = $(`rn-old-${n}`);
+      const w = $(`rn-new-${n}`);
+      o.style.opacity = (1 - p).toFixed(3);
+      o.style.transform = `translateY(${R(-30 * p)}px)`;
+      w.style.opacity = p.toFixed(3);
+      w.style.transform = `translateY(${R(30 * (1 - p))}px)`;
+    });
+
+    const u = t - TOOLS_LEN; // the scenes after the tools keep their old timing, 8 s later
+    // --- scene 6: offline
     const off = $('offline');
-    const offIn = prog(t, 24.2, 24.8);
-    const offOut = prog(t, 28.95, 29.35);
+    const offIn = prog(u, 24.2, 24.8);
+    const offOut = prog(u, 28.95, 29.35);
     off.style.opacity = (easeOut(offIn) * (1 - offOut)).toFixed(3);
-    off.style.visibility = t > 24.1 && t < 29.4 ? 'visible' : 'hidden';
+    off.style.visibility = u > 24.1 && u < 29.4 ? 'visible' : 'hidden';
     $('device').style.transform = `translateY(${R((1 - easeOut(offIn)) * 30)}px)`;
-    $('wire-path').setAttribute('stroke-dashoffset', String(R(-((t - 24) * 60) % 26)));
-    $('wire').style.opacity = (1 - 0.6 * prog(t, 25.5, 25.9)).toFixed(3);
-    $('slash').setAttribute('stroke-dashoffset', String(R(181 * (1 - easeOut(prog(t, 25.0, 25.6))))));
+    $('wire-path').setAttribute('stroke-dashoffset', String(R(-((u - 24) * 60) % 26)));
+    $('wire').style.opacity = (1 - 0.6 * prog(u, 25.5, 25.9)).toFixed(3);
+    $('slash').setAttribute('stroke-dashoffset', String(R(181 * (1 - easeOut(prog(u, 25.0, 25.6))))));
     ['chip-1', 'chip-2', 'chip-3'].forEach((id, i) => {
-      const p = prog(t, 25.85 + i * 0.25, 26.55 + i * 0.25);
+      const p = prog(u, 25.85 + i * 0.25, 26.55 + i * 0.25);
       const el = $(id);
       el.style.opacity = clamp(p * 3).toFixed(3);
       el.style.transform = `translateY(${R((1 - spring(p)) * 30)}px)`;
     });
 
-    // --- scene 6: end card
+    // --- scene 7: end card
     const end = $('end');
-    end.style.visibility = t > 29.3 ? 'visible' : 'hidden';
+    end.style.visibility = u > 29.3 ? 'visible' : 'hidden';
     [
       ['end-icon', 29.4],
       ['end-title', 29.6],
@@ -514,7 +564,7 @@
       ['end-meta', 30.0],
       ['end-url', 30.2],
     ].forEach(([id, a]) => {
-      const p = prog(t, a, a + 0.7);
+      const p = prog(u, a, a + 0.7);
       const el = $(id);
       el.style.opacity = clamp(p * 2.5).toFixed(3);
       const y = R((1 - spring(p)) * 34);
