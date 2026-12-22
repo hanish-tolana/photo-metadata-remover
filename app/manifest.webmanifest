@@ -1,7 +1,7 @@
 {
-  "name": "Pixel Hush",
+  "name": "Pixel Hush – EXIF Remover & Image Resizer",
   "short_name": "Pixel Hush",
-  "description": "See and remove the hidden data in your photos before you share them.",
+  "description": "Remove EXIF and GPS data from photos, resize, compress and bulk rename them. Offline; nothing is uploaded.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
