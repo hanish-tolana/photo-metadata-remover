@@ -1,4 +1,4 @@
-// Pixel Hush core: finds and removes hidden metadata in image files.
+// Photonym core: finds and removes hidden metadata in image files.
 // Pure functions over Uint8Array with no DOM access, so the same code runs in
 // browsers, in the desktop app and in Node tests.
 //

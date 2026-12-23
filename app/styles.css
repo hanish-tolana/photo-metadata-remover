@@ -1,4 +1,4 @@
-/* Pixel Hush styles. Loaded after glass.css (the shared design system). */
+/* Photonym styles. Loaded after glass.css (the shared design system). */
 
 :root {
   --accent: #8b7dff;
@@ -1349,4 +1349,28 @@ input[type='range']:focus-visible::-moz-range-thumb {
   input[type='range']::-webkit-slider-thumb {
     transition: none;
   }
+}
+
+/* ------------------------------------------------------------------ one-tap presets */
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.quick .chip {
+  appearance: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  font: 600 0.88rem var(--font);
+  cursor: pointer;
+}
+
+.quick .chip[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg);
 }

@@ -2,7 +2,7 @@
   <img src="app/icons/icon-192.png" width="96" height="96" alt="">
 </p>
 
-<h1 align="center">Pixel Hush: EXIF remover, image resizer, compressor and bulk renamer</h1>
+<h1 align="center">Photonym: EXIF remover, image resizer, compressor and bulk renamer</h1>
 
 <p align="center">
   See and remove the hidden data in your photos before you share them.<br>
@@ -11,16 +11,16 @@
 </p>
 
 <p align="center">
-  <a href="https://hanish-tolana.github.io/pixelhush/"><b>Use it now in your browser</b></a>
+  <a href="https://hanish-tolana.github.io/photo-metadata-remover/"><b>Use it now in your browser</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/hanish-tolana/pixelhush/releases/latest/download/PixelHush-Windows-Setup.exe">Windows app</a>
+  <a href="https://github.com/hanish-tolana/photo-metadata-remover/releases/latest/download/Photonym-Windows-Setup.exe">Windows app</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/hanish-tolana/pixelhush/releases/latest/download/PixelHush-Mac.dmg">Mac app</a>
+  <a href="https://github.com/hanish-tolana/photo-metadata-remover/releases/latest/download/Photonym-Mac.dmg">Mac app</a>
 </p>
 
 <p align="center">
 
-[![Watch the 43-second explainer](docs/preview.gif)](https://hanish-tolana.github.io/pixelhush/media/explainer.mp4)
+[![Watch the 42-second explainer](docs/preview.gif)](https://hanish-tolana.github.io/photo-metadata-remover/media/explainer.mp4)
 
 </p>
 
@@ -33,7 +33,7 @@ taken, the phone model, the camera's serial number, the owner's name and the pre
 original file (in email, chat apps that keep originals, marketplaces, forums or cloud links), anyone can read it.
 A photo taken at home can give away your address.
 
-Pixel Hush shows you what is hidden in each photo, then removes it.
+Photonym shows you what is hidden in each photo, then removes it.
 
 ## Features
 
@@ -47,6 +47,7 @@ Pixel Hush shows you what is hidden in each photo, then removes it.
 - **No quality loss** for JPEG, PNG, WebP and GIF. Metadata blocks are cut out and the picture data is copied byte
   for byte. The tests check this pixel for pixel. (Resize and Reduce file size draw the photo again, at the size
   and quality you choose; the app says so when they are on.)
+- **One-tap presets**: Only clean, Email, Under 100 KB (for forms and applications), Website, Social post.
 - **Resize**: scale by percent, set the longest side (1080, 1920, 4K or any number), or fit inside a width and
   height. The shape of the photo is always kept, and small photos are not enlarged unless you ask.
 - **Reduce file size**: lower the quality with a slider, or keep every file under a limit such as 500 KB (the app
@@ -56,6 +57,7 @@ Pixel Hush shows you what is hidden in each photo, then removes it.
   name), `{date}` (today) and `{w}x{h}` (the size), with a live preview. Names that would clash get (2), (3).
 - **Keeps what is safe**: the color profile (so colors stay accurate) and the rotation flag (so sideways photos stay
   upright). Both can be turned off.
+- **Quick actions**: press Ctrl+K (⌘K on a Mac) to find any action by typing. Light, dark or automatic colours.
 - **Many photos at once**: drag and drop, choose files, or paste. A running total shows how many items were
   removed. Download one at a time or all as a ZIP from the floating bar, and undo (or press Ctrl+Z) if you
   clear by mistake. On phones, you can share straight to other apps.
@@ -71,18 +73,18 @@ Pixel Hush shows you what is hidden in each photo, then removes it.
 
 | Platform | Download | Notes |
 | --- | --- | --- |
-| Any browser (phone, tablet, computer) | [Open Pixel Hush](https://hanish-tolana.github.io/pixelhush/) | Nothing to install. Can be added to your home screen. |
-| Windows 10 / 11 | [PixelHush-Windows-Setup.exe](https://github.com/hanish-tolana/pixelhush/releases/latest/download/PixelHush-Windows-Setup.exe) | |
-| macOS 11 or newer (Apple silicon and Intel) | [PixelHush-Mac.dmg](https://github.com/hanish-tolana/pixelhush/releases/latest/download/PixelHush-Mac.dmg) | |
+| Any browser (phone, tablet, computer) | [Open Photonym](https://hanish-tolana.github.io/photo-metadata-remover/) | Nothing to install. Can be added to your home screen. |
+| Windows 10 / 11 | [Photonym-Windows-Setup.exe](https://github.com/hanish-tolana/photo-metadata-remover/releases/latest/download/Photonym-Windows-Setup.exe) | |
+| macOS 11 or newer (Apple silicon and Intel) | [Photonym-Mac.dmg](https://github.com/hanish-tolana/photo-metadata-remover/releases/latest/download/Photonym-Mac.dmg) | |
 
 The desktop apps are not code-signed yet, so your computer will warn you the first time:
 
 - **Windows**: SmartScreen says *"Windows protected your PC"*. Click **More info → Run anyway**.
 - **macOS**: macOS says it can't verify the developer. Open **System Settings → Privacy & Security**, scroll down
-  and click **Open Anyway** next to Pixel Hush.
+  and click **Open Anyway** next to Photonym.
 
 All builds are made by GitHub Actions from the code in this repository. You can see the build logs under
-[Actions](https://github.com/hanish-tolana/pixelhush/actions).
+[Actions](https://github.com/hanish-tolana/photo-metadata-remover/actions).
 
 ## What gets removed
 
@@ -96,7 +98,7 @@ All builds are made by GitHub Actions from the code in this repository. You can 
 | Hidden extras | Preview thumbnails, editing history, multi-picture data, Content Credentials (C2PA), data appended after the image (such as motion-photo videos) |
 
 What stays: the picture itself, the color profile and the rotation flag (both optional).
-Pixel Hush does **not** change anything visible in the picture. Faces, license plates and street signs stay, so
+Photonym does **not** change anything visible in the picture. Faces, license plates and street signs stay, so
 check the photo itself before you post it.
 
 ## How it works
@@ -124,6 +126,22 @@ for sizes, size limits and names, and `app/glass.css` with
 
 Bug reports and pull requests are welcome. If a photo isn't cleaned properly, please open an issue and describe
 the camera or app that made it. Please don't attach photos that contain your real location.
+
+<!-- links -->
+## Guides
+
+- [Remove the location from a photo](https://hanish-tolana.github.io/photo-metadata-remover/guides/remove-location-from-photos.html)
+- [Compress an image under 100 KB](https://hanish-tolana.github.io/photo-metadata-remover/guides/compress-image-to-100kb.html)
+- [Resize and rename many photos](https://hanish-tolana.github.io/photo-metadata-remover/guides/resize-and-rename-photos-in-bulk.html)
+
+## More free apps
+
+- [Cadentia](https://github.com/hanish-tolana/subscription-tracker): Subscription Tracker & Renewal Reminder
+- [Heliogram](https://github.com/hanish-tolana/qr-file-transfer): Offline QR File Transfer & QR Code Generator
+- [Covenara](https://github.com/hanish-tolana/grc-compliance-tracker): GRC Compliance Tracker
+- [Drawgate](https://github.com/hanish-tolana/usb-port-blocker): USB Port Blocker & Data Leak Prevention
+- [Hushpoint](https://github.com/hanish-tolana/env-secret-scanner): .env Checker & Secret Scanner
+<!-- /links -->
 
 ## License
 

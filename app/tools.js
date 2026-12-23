@@ -16,6 +16,28 @@ export const TOOL_DEFAULTS = Object.freeze({
   start: 1,
 });
 
+/** One-tap settings for common jobs. Each one starts from the defaults, but keeps the rename pattern. */
+export const PRESETS = Object.freeze([
+  { id: 'clean', label: 'Only clean', hint: 'Remove hidden data, keep every pixel', set: {} },
+  { id: 'email', label: 'Email', hint: '1920 px, under 1 MB each', set: { resize: 'longest', longest: 1920, reduce: 'limit', maxKB: 1000, format: 'jpeg' } },
+  { id: '100kb', label: 'Under 100 KB', hint: 'For forms and applications', set: { reduce: 'limit', maxKB: 100, format: 'jpeg' } },
+  { id: 'web', label: 'Website', hint: '1600 px WebP', set: { resize: 'longest', longest: 1600, reduce: 'quality', quality: 80, format: 'webp' } },
+  { id: 'social', label: 'Social post', hint: '1080 px JPEG', set: { resize: 'longest', longest: 1080, reduce: 'quality', quality: 90, format: 'jpeg' } },
+].map(Object.freeze));
+
+/** The complete settings of a preset. */
+export function presetTools(id, current = TOOL_DEFAULTS) {
+  const p = PRESETS.find((x) => x.id === id);
+  return p ? normalizeTools({ ...TOOL_DEFAULTS, rename: current.rename, start: current.start, ...p.set }) : null;
+}
+
+/** The preset that matches the settings, or null. Settings that have no effect are ignored. */
+export function activePreset(tools) {
+  const key = (t) => [t.resize, t.resize === 'percent' && t.percent, t.resize === 'longest' && t.longest, t.resize === 'box' && `${t.boxWidth}x${t.boxHeight}`, (t.resize === 'longest' || t.resize === 'box') && t.enlarge, t.format, t.reduce, t.reduce === 'quality' && t.quality, t.reduce === 'limit' && t.maxKB].join('|');
+  const now = key(normalizeTools(tools));
+  return PRESETS.find((p) => key(presetTools(p.id)) === now)?.id ?? null;
+}
+
 const MAX_SIDE = 16384; // browsers refuse larger canvases
 const clampInt = (v, lo, hi, fallback) => {
   const n = Math.round(Number(v));

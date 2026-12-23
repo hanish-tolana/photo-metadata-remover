@@ -1,7 +1,8 @@
 import { initFx, capsule, countUp, haptic, reducedMotion } from './fx.js';
 import { analyze, scrub, LOSSLESS_FORMATS, formatBytes } from './scrub.js';
 import { makeZip, safeName, uniqueNames } from './zip.js';
-import { normalizeTools, TOOL_DEFAULTS, targetSize, needsRedraw, outputFormat, encodeQuality, isLossy, fitToBytes, planNames, patternIsUnique, describeTools } from './tools.js';
+import { normalizeTools, TOOL_DEFAULTS, targetSize, needsRedraw, outputFormat, encodeQuality, isLossy, fitToBytes, planNames, patternIsUnique, describeTools, PRESETS, presetTools, activePreset } from './tools.js';
+import { initSuite, takeSharedFiles } from './suite.js';
 import { pickTags, placeTags } from './tags.js';
 
 initFx();
@@ -96,7 +97,7 @@ const SPRING = getComputedStyle(document.documentElement).getPropertyValue('--sp
 
 // ---------------------------------------------------------------- settings
 
-const SETTINGS_KEY = 'pixelhush:settings';
+const SETTINGS_KEY = 'photonym:settings';
 const settings = { keepColorProfile: true, keepOrientation: true, suffix: true, tools: { ...TOOL_DEFAULTS } };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
@@ -189,6 +190,18 @@ const toolInputs = [
   [els.toolStart, 'start', 'number', false],
 ];
 
+const presetButtons = PRESETS.map((p) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip tap';
+  b.dataset.preset = p.id;
+  b.title = p.hint;
+  b.textContent = p.label;
+  b.addEventListener('click', () => usePreset(p.id));
+  return b;
+});
+$('#presets').append(...presetButtons);
+
 /** Writes the settings into the controls. `skip` is the control being typed in (left alone). */
 function syncTools(skip) {
   const t = settings.tools;
@@ -218,8 +231,18 @@ function syncTools(skip) {
   els.toolNote.textContent = note;
   els.toolNote.hidden = !note;
   els.toolReset.hidden = !needsRedraw(t) && !t.rename.trim();
+  const preset = activePreset(t);
+  for (const b of presetButtons) b.setAttribute('aria-pressed', String(b.dataset.preset === preset));
   updateOptionsSummary();
   updateRenamePreview();
+}
+
+function usePreset(id) {
+  const next = presetTools(id, settings.tools);
+  setTools(next, { delay: 0 });
+  tick(8);
+  const p = PRESETS.find((x) => x.id === id);
+  capsule.show(id === 'clean' ? 'Photos keep their size. Hidden data is removed.' : `${p.label}: ${p.hint}`, { tone: 'info' });
 }
 
 function setTools(patch, { redraw = true, skip = null, delay = 350 } = {}) {
@@ -1280,3 +1303,24 @@ els.clear.addEventListener('click', () => {
 });
 
 syncTools();
+
+// ---------------------------------------------------------------- quick actions, and photos sent from the Share menu
+
+const openTools = (focus) => {
+  els.options.open = true;
+  els.options.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  focus?.focus({ preventScroll: true });
+};
+
+initSuite({
+  id: 'photonym',
+  commands: () => [
+    { label: 'Choose photos', hint: 'Or drop or paste them anywhere', words: 'open add upload image picture', run: openPicker },
+    { label: 'Download everything', hint: `${items.length} on the page`, words: 'save zip', when: () => !els.downloadAll.disabled, run: () => els.downloadAll.click() },
+    ...PRESETS.map((p) => ({ id: `preset-${p.id}`, label: `Preset: ${p.label}`, hint: p.hint, words: 'compress reduce resize size kb smaller', run: () => usePreset(p.id) })),
+    { id: 'tools', label: 'Resize, reduce and rename', hint: 'Opens Tools', words: 'convert webp png jpeg bulk', run: () => openTools(els.options.querySelector('select')) },
+    { label: 'Rename all photos', hint: 'With numbers and dates', words: 'bulk file names', run: () => openTools(els.toolRename) },
+  ],
+});
+
+takeSharedFiles('photonym').then((files) => files.length && addFiles(files)).catch(() => {});

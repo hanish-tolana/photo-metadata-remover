@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <!-- search -->
+    <title>Resize and Rename Many Photos at Once, Free and Offline</title>
+    <meta name="description" content="How to resize a whole folder of pictures and give them clean, numbered names such as trip-001.jpg in one go. No upload, no watermark, no account." />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://hanish-tolana.github.io/photo-metadata-remover/guides/resize-and-rename-photos-in-bulk.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Photonym" />
+    <meta property="og:title" content="Resize and Rename Many Photos at Once, Free and Offline" />
+    <meta property="og:description" content="How to resize a whole folder of pictures and give them clean, numbered names such as trip-001.jpg in one go. No upload, no watermark, no account." />
+    <meta property="og:url" content="https://hanish-tolana.github.io/photo-metadata-remover/guides/resize-and-rename-photos-in-bulk.html" />
+    <meta property="og:image" content="https://hanish-tolana.github.io/photo-metadata-remover/media/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Photonym: EXIF Remover &amp; Image Resizer" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Resize and Rename Many Photos at Once, Free and Offline","description":"How to resize a whole folder of pictures and give them clean, numbered names such as trip-001.jpg in one go. No upload, no watermark, no account.","url":"https://hanish-tolana.github.io/photo-metadata-remover/guides/resize-and-rename-photos-in-bulk.html","mainEntityOfPage":"https://hanish-tolana.github.io/photo-metadata-remover/guides/resize-and-rename-photos-in-bulk.html","image":"https://hanish-tolana.github.io/photo-metadata-remover/media/share.jpg","dateModified":"2026-12-24","author":{"@type":"Person","name":"hanish-tolana","url":"https://github.com/hanish-tolana"},"about":{"@id":"https://hanish-tolana.github.io/photo-metadata-remover/#app"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Photonym","item":"https://hanish-tolana.github.io/photo-metadata-remover/"},{"@type":"ListItem","position":2,"name":"Resize and rename many photos","item":"https://hanish-tolana.github.io/photo-metadata-remover/guides/resize-and-rename-photos-in-bulk.html"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How many photos can I do at once?","acceptedAnswer":{"@type":"Answer","text":"There is no fixed limit. A few hundred phone photos are fine on a normal computer. For thousands, work in batches so the browser does not run out of memory."}}]}]}</script>
+    <!-- /search -->
+    <meta name="theme-color" content="#06070b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef0f6" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="../glass.css" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="../suite.css" />
+    <script src="../theme.js"></script>
+    <script type="module" src="../guide.js"></script>
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true"><div class="aurora-layer"><i></i><i></i><i></i></div></div>
+    <nav class="navbar liquid" aria-label="Main">
+      <a class="brand" href="../"><img src="../icons/icon-192.png" alt="" width="32" height="32" />Photonym</a>
+      <div class="nav-actions"><a class="btn primary sm" href="../?do=tools">Open Photonym</a></div>
+    </nav>
+    <main class="guide wrap">
+      <article>
+        <p class="crumbs"><a href="../">Photonym</a> <span aria-hidden="true">/</span> Guides</p>
+        <h1>Resize and Rename Many Photos at Once, Free and Offline</h1>
+        <p class="guide-intro">Drop all the pictures into Photonym, open Tools, choose the new size and type a name pattern such as trip-{n}. Every picture is resized and renamed in one step, and you save them together in one zip file.</p>
+        <p><a class="btn primary lg" href="../?do=tools">Resize and rename photos</a></p>
+        <h2>Resize a batch</h2>
+<ul><li><b>Scale by percent</b> keeps the differences between pictures: 50% makes each one half as wide.</li><li><b>Set the longest side</b> gives portrait and landscape pictures a matching size. 1920 pixels suits screens; 1080 suits social posts.</li><li><b>Fit inside a width and height</b> makes sure nothing is larger than the space you have.</li></ul>
+<p>Pictures that are already smaller are left alone unless you ask to enlarge them. Enlarging never adds detail.</p>
+<h2>Rename a batch</h2>
+<p>Type a pattern and see the result straight away. The parts in curly brackets are filled in for each picture:</p>
+<ul><li><code>{n}</code> is a running number: 01, 02, 03. Use <code>{n:4}</code> for 0001.</li><li><code>{name}</code> is the original name.</li><li><code>{date}</code> is today's date.</li><li><code>{w}x{h}</code> is the size in pixels.</li></ul>
+<p>For example, <code>beach-{date}-{n}</code> gives beach-2027-06-01-01.jpg. Leading zeros keep the files in the right order in every file list.</p>
+<h2>Good to know</h2>
+<p>Your originals are never changed; you get new copies. The hidden data (location, camera, serial numbers) is removed from the copies at the same time.</p>
+        <h2>Questions</h2>
+        <h3>How many photos can I do at once?</h3>
+        <p>There is no fixed limit. A few hundred phone photos are fine on a normal computer. For thousands, work in batches so the browser does not run out of memory.</p>
+      </article>
+      <aside class="guide-more" aria-label="More guides">
+        <h2>More guides</h2>
+        <div class="guide-cards">
+          <a class="glass guide-card" href="remove-location-from-photos.html"><h3>Remove the location from a photo</h3><p>Photos can store the exact place they were taken. How to see it and remove it on iPhone, Android, Windows and Mac, for one photo or hundreds, without losing quality.</p></a>
+          <a class="glass guide-card" href="compress-image-to-100kb.html"><h3>Compress an image under 100 KB</h3><p>Forms often refuse photos over 100 KB. How to get a picture under an exact size limit while keeping it sharp, for one image or a whole batch, without uploading it.</p></a>
+          <a class="glass guide-card" href="../"><h3>Photonym</h3><p>EXIF Remover &amp; Image Resizer. Free and open source.</p></a>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>

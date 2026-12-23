@@ -1,16 +1,16 @@
 {
-  "name": "pixelhush",
-  "productName": "Pixel Hush",
-  "version": "1.1.1",
+  "name": "photonym",
+  "productName": "Photonym",
+  "version": "2.0.0",
   "description": "See and remove the hidden data in your photos (GPS location, device, serial numbers, dates) before you share them. Resize, shrink and bulk rename too. Nothing is uploaded.",
   "type": "module",
   "main": "desktop/main.cjs",
   "author": "hanish-tolana",
   "license": "MIT",
-  "homepage": "https://hanish-tolana.github.io/pixelhush/",
+  "homepage": "https://hanish-tolana.github.io/photo-metadata-remover/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/hanish-tolana/pixelhush.git"
+    "url": "https://github.com/hanish-tolana/photo-metadata-remover.git"
   },
   "keywords": [
     "exif-remover",
@@ -29,7 +29,8 @@
     "remove-exif",
     "resize",
     "compress",
-    "offline"
+    "offline",
+    "exif-viewer"
   ],
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
@@ -51,8 +52,8 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "io.github.hanish-tolana.pixelhush",
-    "productName": "Pixel Hush",
+    "appId": "io.github.hanish-tolana.photonym",
+    "productName": "Photonym",
     "files": [
       "app/**/*",
       "desktop/**/*",
@@ -71,7 +72,7 @@
           ]
         }
       ],
-      "artifactName": "PixelHush-Windows-Setup.${ext}"
+      "artifactName": "Photonym-Windows-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -87,7 +88,7 @@
         }
       ],
       "category": "public.app-category.photography",
-      "artifactName": "PixelHush-Mac.${ext}",
+      "artifactName": "Photonym-Mac.${ext}",
       "hardenedRuntime": false,
       "identity": "-"
     }

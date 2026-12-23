@@ -1,6 +1,6 @@
 """Generates the test images in this folder (run with Python 3 + Pillow).
 
-Every file carries known, fake metadata so the tests can check that Pixel Hush
+Every file carries known, fake metadata so the tests can check that Photonym
 finds it and removes it. Coordinates point at a public landmark (Eiffel Tower).
 """
 from pathlib import Path

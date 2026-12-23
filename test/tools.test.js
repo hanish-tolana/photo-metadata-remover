@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   TOOL_DEFAULTS,
+  PRESETS,
+  presetTools,
+  activePreset,
   normalizeTools,
   targetSize,
   needsRedraw,
@@ -162,4 +165,24 @@ test('summary line and date stamp', () => {
   assert.equal(describeTools(tools({ resize: 'box', reduce: 'limit', maxKB: 2560 })), 'fit 1920×1080 · under 2.5 MB');
   assert.equal(describeTools(tools({ reduce: 'quality', quality: 70 })), 'quality 70');
   assert.equal(todayStamp(new Date(2026, 0, 5)), '2026-01-05');
+});
+
+test('every preset is recognised again after it is chosen', () => {
+  for (const p of PRESETS) assert.equal(activePreset(presetTools(p.id)), p.id);
+  assert.equal(presetTools('nope'), null);
+  assert.equal(needsRedraw(presetTools('clean')), false);
+  assert.equal(presetTools('100kb').maxKB, 100);
+});
+
+test('a preset keeps the renaming pattern and drops the other settings', () => {
+  const t = presetTools('email', tools({ rename: 'trip-{n}', start: 7, resize: 'percent', percent: 10 }));
+  assert.equal(t.rename, 'trip-{n}');
+  assert.equal(t.start, 7);
+  assert.equal(t.resize, 'longest');
+  assert.equal(t.longest, 1920);
+});
+
+test('changed settings no longer match a preset, unless the change has no effect', () => {
+  assert.equal(activePreset({ ...presetTools('email'), maxKB: 900 }), null);
+  assert.equal(activePreset({ ...presetTools('clean'), quality: 12 }), 'clean');
 });
