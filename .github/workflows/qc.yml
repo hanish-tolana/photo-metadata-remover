@@ -1,0 +1,101 @@
+name: Quality check
+
+# Runs on every change, every Monday morning, and on demand: tests, files, security notices, the built apps, and the published site.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qc-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: Tests and file checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the source
+        uses: actions/checkout@v7
+        with:
+          repository: hanish-tolana/photo-metadata-remover-source
+          ref: ${{ 'main' }}
+          ssh-key: ${{ secrets.SOURCE_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Tests
+        run: bash scripts/quiet.sh "Tests" npm test
+      - name: File, link and privacy checks
+        run: bash scripts/quiet.sh "File, link and privacy checks" npm run qc
+      - name: Security notices of any severity
+        run: npm audit
+
+  desktop:
+    name: Desktop app (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Mac app is universal, so it runs on Apple silicon and Intel whichever of the two builds it.
+        os: [windows-latest, "${{ vars.MAC_RUNNER || 'macos-26-intel' }}"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Get the source
+        uses: actions/checkout@v7
+        with:
+          repository: hanish-tolana/photo-metadata-remover-source
+          ref: ${{ 'main' }}
+          ssh-key: ${{ secrets.SOURCE_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - name: Make sure the Electron runtime is installed
+        run: node node_modules/electron/install.js
+      - name: Open the app and look for errors
+        run: bash scripts/quiet.sh "Open the app and look for errors" npm run smoke
+      - name: Build the installer
+        run: bash scripts/quiet.sh "Build the installer" npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Open the finished files and look for errors
+        run: bash scripts/quiet.sh "Open the finished files and look for errors" npm run smoke
+        env:
+          PACKED: '1'
+      - name: Check the installer and start the built app
+        run: bash scripts/quiet.sh "Check the installer and start the built app" bash scripts/check-built.sh
+
+  live:
+    name: Published site and downloads
+    # Not on pushes: the site needs a few minutes to update after a push.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the source
+        uses: actions/checkout@v7
+        with:
+          repository: hanish-tolana/photo-metadata-remover-source
+          ref: ${{ 'main' }}
+          ssh-key: ${{ secrets.SOURCE_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Look at the published site and downloads
+        run: bash scripts/quiet.sh "Live check" node scripts/qc.mjs --live
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

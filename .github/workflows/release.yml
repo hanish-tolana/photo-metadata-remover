@@ -1,0 +1,72 @@
+name: Build Windows and Mac apps
+
+# Runs when a version tag is pushed, and puts the installers on the release page.
+on:
+  push:
+    tags: ['v*']
+
+# Read-only by default: the build job runs third-party install scripts (npm ci).
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Mac app is universal, so it runs on Apple silicon and Intel whichever of the two builds it.
+        os: [windows-latest, "${{ vars.MAC_RUNNER || 'macos-26-intel' }}"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Get the source
+        uses: actions/checkout@v7
+        with:
+          repository: hanish-tolana/photo-metadata-remover-source
+          ref: ${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
+          ssh-key: ${{ secrets.SOURCE_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - name: Tests
+        run: bash scripts/quiet.sh "Tests" npm test
+      - name: File, link and privacy checks
+        run: bash scripts/quiet.sh "File, link and privacy checks" npm run qc
+      - name: Build the installer
+        run: bash scripts/quiet.sh "Build the installer" npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Check the Mac app's signature
+        if: runner.os == 'macOS'
+        run: bash scripts/quiet.sh "Check the Mac app's signature" codesign --verify --deep --strict --all-architectures --verbose=2 dist/mac-universal/Photonym.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # only this job creates the release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" $(find out -type f) \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Photonym ${GITHUB_REF_NAME#v} – EXIF Remover & Image Resizer" \
+            --notes "See the README."
